@@ -59,18 +59,14 @@ type ConfigCell = {
   value: number;
 };
 
-/**
- * A game configuration.
- */
+/** A game configuration. */
 type Config = {
   size: number;
   clues: ConfigClues;
   fixedCells: ConfigCell[];
 };
 
-/**
- * Creates a square matrix of empty cells.
- */
+/** Creates a square matrix of empty cells. */
 function makeEmptyCells(size: number): Cell[][] {
   return Array.from({ length: size }, () =>
     Array.from({ length: size }, () => {
@@ -83,9 +79,7 @@ function makeEmptyCells(size: number): Cell[][] {
   );
 }
 
-/**
- * Creates the clue array.
- */
+/** Creates the clue array. */
 function makeClueArray(size: number, config: ConfigClue[]): Clue[] {
   const clues: Clue[] = Array.from({ length: size }, () => {
     return { count: null, error: false };
@@ -96,9 +90,7 @@ function makeClueArray(size: number, config: ConfigClue[]): Clue[] {
   return clues;
 }
 
-/**
- * Constructs a grid from the provided config.
- */
+/** Constructs a grid from the provided config. */
 function makeGrid(config: Config): Grid {
   const clues = {
     top: makeClueArray(config.size, config.clues.top),
@@ -120,6 +112,7 @@ function makeGrid(config: Config): Grid {
   };
 }
 
+/** Validates a clue, or marks it with an error. */
 function validateClue(clue: Clue, line: number[], complete: boolean) {
   if (clue.count === null) {
     return;
@@ -135,6 +128,7 @@ function validateClue(clue: Clue, line: number[], complete: boolean) {
   clue.error = (complete && visible != clue.count) || visible > clue.count;
 }
 
+/** Validates the grid, marking cells and clues with errors. */
 function validateGrid(grid: Grid) {
   // Clear previous error states.
   grid.solved = true;
@@ -212,6 +206,7 @@ function validateGrid(grid: Grid) {
 }
 
 function App() {
+  /*
   const config: Config = {
     size: 6,
     clues: {
@@ -235,22 +230,88 @@ function App() {
       { row: 3, col: 2, value: 1 },
     ],
   };
+  */
+  const config: Config = {
+    size: 6,
+    clues: {
+      top: [
+        { pos: 2, count: 3 },
+        { pos: 3, count: 3 },
+      ],
+      bottom: [
+        { pos: 0, count: 3 },
+        { pos: 2, count: 3 },
+        { pos: 3, count: 4 },
+      ],
+      left: [
+        { pos: 0, count: 2 },
+        { pos: 2, count: 3 },
+      ],
+      right: [
+        { pos: 2, count: 2 },
+        { pos: 4, count: 4 },
+        { pos: 5, count: 2 },
+      ],
+    },
+    fixedCells: [
+      { row: 1, col: 3, value: 3 },
+      { row: 3, col: 4, value: 4 },
+    ],
+  };
   const [grid, setGrid] = useState(makeGrid(config));
+  const [undoStack, setUndoStack] = useState<Grid[]>([grid]);
+  const [redoStack, setRedoStack] = useState<Grid[]>([]);
 
   function setCell(r: number, c: number, value: number[]) {
     setGrid((prev) => {
+      if (JSON.stringify(prev.cells[r][c].value) === JSON.stringify(value)) {
+        return prev;
+      }
       const cells = prev.cells.map((row, rr) =>
         row.map((cell, cc) =>
           rr === r && cc === c ? { ...cell, value } : cell,
         ),
       );
-      const grid: Grid = {
+      const next: Grid = {
         ...prev,
         cells,
       };
-      validateGrid(grid);
-      return grid;
+      validateGrid(next);
+      setUndoStack([...undoStack, next]);
+      setRedoStack([]);
+      return next;
     });
+  }
+
+  function reset() {
+    if (undoStack.length > 1) {
+      const init = undoStack[0];
+      setUndoStack([init]);
+      setRedoStack([]);
+      validateGrid(init);
+      setGrid(init);
+    }
+  }
+
+  function undo() {
+    if (undoStack.length > 1) {
+      const last = undoStack[undoStack.length - 1];
+      const desired = undoStack[undoStack.length - 2];
+      setUndoStack(undoStack.slice(0, undoStack.length - 1));
+      setRedoStack([...redoStack, last]);
+      validateGrid(desired);
+      setGrid(desired);
+    }
+  }
+
+  function redo() {
+    if (redoStack.length > 0) {
+      const last = redoStack[redoStack.length - 1];
+      setUndoStack([...undoStack, last]);
+      setRedoStack(redoStack.slice(0, redoStack.length - 1));
+      validateGrid(last);
+      setGrid(last);
+    }
   }
 
   return (
@@ -258,10 +319,10 @@ function App() {
       <div className="p-6 font-sans">
         <h1 className="text-2xl font-bold mb-4">
           {grid.solved ? "🎉 " : ""}
-          Skyscrapers
+          &nbsp; Skyscrapers &nbsp;
           {grid.solved ? " 🎉" : ""}
         </h1>
-
+        <br />
         <div
           style={{
             display: "grid",
@@ -347,6 +408,18 @@ function App() {
           ))}
           <div />
         </div>
+        <br />
+        <button onClick={reset} disabled={undoStack.length < 2}>
+          Reset
+        </button>
+        &nbsp;
+        <button onClick={undo} disabled={undoStack.length < 2}>
+          Undo
+        </button>
+        &nbsp;
+        <button onClick={redo} disabled={redoStack.length < 1}>
+          Redo
+        </button>
       </div>
     </>
   );
