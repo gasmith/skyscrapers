@@ -205,6 +205,54 @@ function validateGrid(grid: Grid) {
   }
 }
 
+type onSetCellFunc = (r: number, c: number, values: number[]) => any;
+
+type CellInputParams = {
+  row: number;
+  col: number;
+  cell: Cell;
+  gridSize: number;
+  onSetCell: onSetCellFunc;
+};
+function CellInput(params: CellInputParams) {
+  const { row, col, cell, gridSize, onSetCell } = params;
+  return (
+    <input
+      style={{
+        textAlign: "center",
+        fontWeight: cell.value.length == 1 ? "bold" : "normal",
+        color: cell.error ? "red" : "",
+      }}
+      key={`${row}-${col}`}
+      type="text"
+      value={cell.value.join("")}
+      disabled={cell.fixed}
+      onChange={(e) => {
+        const values = e.target.value
+          .split("")
+          .map(Number)
+          .filter((v) => !Number.isNaN(v) && v > 0 && v <= gridSize);
+        const unique = [...new Set(values)];
+        unique.sort();
+        onSetCell(row, col, unique);
+      }}
+      className="w-[60px] h-[60px] text-center border text-xl"
+    />
+  );
+}
+
+function ClueDiv({ key, clue }: { key: string; clue: Clue }) {
+  return (
+    <div
+      key={key}
+      className="text-center"
+      style={{ color: clue.error ? "red" : "" }}
+    >
+      {clue.count || ""}
+    </div>
+  );
+}
+
 function App() {
   /*
   const config: Config = {
@@ -332,79 +380,31 @@ function App() {
             justifyContent: "center",
           }}
         >
-          {/* Top clues */}
           <div />
-          {grid.clues.top.map((n, c) => (
-            <div
-              key={`top-${c}`}
-              className="text-center"
-              style={{ color: grid.clues.top[c].error ? "red" : "" }}
-            >
-              {n.count || ""}
-            </div>
+          {grid.clues.top.map((clue, c) => (
+            <ClueDiv key={`clue-top-${c}`} clue={clue} />
           ))}
           <div />
 
-          {/* Rows */}
           {grid.cells.map((row, r) => (
             <React.Fragment key={r}>
-              {/* Left clue */}
-              <div
-                className="text-center"
-                style={{ color: grid.clues.left[r].error ? "red" : "" }}
-              >
-                {grid.clues.left[r].count || ""}
-              </div>
-              {/* Cells */}
+              <ClueDiv key={`clue-left-${r}`} clue={grid.clues.left[r]} />
               {row.map((cell, c) => (
-                <input
-                  style={{
-                    textAlign: "center",
-                    fontWeight: cell.value.length == 1 ? "bold" : "normal",
-                    color: cell.error ? "red" : "",
-                  }}
-                  key={`${r}-${c}`}
-                  type="text"
-                  value={cell.value.join("")}
-                  disabled={cell.fixed}
-                  onChange={(e) => {
-                    const values = e.target.value
-                      .split("")
-                      .map(Number)
-                      .filter(
-                        (v) => !Number.isNaN(v) && v > 0 && v <= grid.size,
-                      );
-                    const unique = [...new Set(values)];
-                    unique.sort();
-                    setCell(r, c, unique);
-                  }}
-                  className="w-[60px] h-[60px] text-center border text-xl"
+                <CellInput
+                  row={r}
+                  col={c}
+                  cell={cell}
+                  gridSize={grid.size}
+                  onSetCell={setCell}
                 />
               ))}
-              {/* Right clue */}
-              <div
-                className="text-center"
-                style={{
-                  color: grid.clues.right[r].error ? "red" : "",
-                }}
-              >
-                {grid.clues.right[r].count || ""}
-              </div>
+              <ClueDiv key={`clue-right-${r}`} clue={grid.clues.right[r]} />
             </React.Fragment>
           ))}
 
-          {/* Bottom clues */}
           <div />
-          {grid.clues.bottom.map((n, c) => (
-            <div
-              key={`bottom-${c}`}
-              className="text-center"
-              style={{
-                color: grid.clues.bottom[c].error ? "red" : "",
-              }}
-            >
-              {n.count || ""}
-            </div>
+          {grid.clues.bottom.map((clue, c) => (
+            <ClueDiv key={`clue-bottom-${c}`} clue={clue} />
           ))}
           <div />
         </div>
