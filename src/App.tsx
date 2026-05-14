@@ -1,70 +1,8 @@
 import { useState } from "react";
 import "./App.css";
 import React from "react";
-
-/**
- * A cell may be empty, a list of pencil marks, a mutable value, or a fixed
- * value.
- */
-type Cell = {
-  fixed: boolean;
-  value: number[];
-  error: boolean;
-};
-
-/**
- * A clue is the number of visible skyscrapers from the specified position,
- * which is a row index for horizontal clues, and a column index for vertical
- * clues.
- */
-type Clue = {
-  count: number | null;
-  error: boolean;
-};
-type Clues = {
-  top: Clue[];
-  bottom: Clue[];
-  left: Clue[];
-  right: Clue[];
-};
-
-/**
- * The grid contains all the state required for the skyscraper game. Cells are
- * arranged by (row, column), with the (0, 0) referring to the top-left of the
- * grid.
- */
-type Grid = {
-  size: number;
-  clues: Clues;
-  cells: Cell[][];
-  solved: boolean;
-};
-
-/** Configured clue */
-type ConfigClue = {
-  pos: number;
-  count: number;
-};
-type ConfigClues = {
-  top: ConfigClue[];
-  bottom: ConfigClue[];
-  left: ConfigClue[];
-  right: ConfigClue[];
-};
-
-/** Configured cell value. */
-type ConfigCell = {
-  row: number;
-  col: number;
-  value: number;
-};
-
-/** A game configuration. */
-type Config = {
-  size: number;
-  clues: ConfigClues;
-  fixedCells: ConfigCell[];
-};
+import type { Cell, Clue, Config, ConfigClue, Grid } from "./types.ts";
+import { makeSolver, solveIter, solverToCells } from "./solver.ts";
 
 /** Creates a square matrix of empty cells. */
 function makeEmptyCells(size: number): Cell[][] {
@@ -241,13 +179,9 @@ function CellInput(params: CellInputParams) {
   );
 }
 
-function ClueDiv({ key, clue }: { key: string; clue: Clue }) {
+function ClueDiv({ clue }: { clue: Clue }) {
   return (
-    <div
-      key={key}
-      className="text-center"
-      style={{ color: clue.error ? "red" : "" }}
-    >
+    <div className="text-center" style={{ color: clue.error ? "red" : "" }}>
       {clue.count || ""}
     </div>
   );
@@ -320,10 +254,7 @@ function App() {
           rr === r && cc === c ? { ...cell, value } : cell,
         ),
       );
-      const next: Grid = {
-        ...prev,
-        cells,
-      };
+      const next: Grid = { ...prev, cells };
       validateGrid(next);
       setUndoStack([...undoStack, next]);
       setRedoStack([]);
@@ -362,6 +293,25 @@ function App() {
     }
   }
 
+  function stepSolver() {
+    setGrid((prev) => {
+      if (prev.solved) {
+        return prev;
+      }
+      const solver = makeSolver(prev);
+      const changed = solveIter(solver);
+      if (!changed) {
+        return prev;
+      }
+      const cells = solverToCells(solver, prev.cells);
+      const next: Grid = { ...prev, cells };
+      validateGrid(next);
+      setUndoStack([...undoStack, next]);
+      setRedoStack([]);
+      return next;
+    });
+  }
+
   return (
     <>
       <div className="p-6 font-sans">
@@ -391,6 +341,7 @@ function App() {
               <ClueDiv key={`clue-left-${r}`} clue={grid.clues.left[r]} />
               {row.map((cell, c) => (
                 <CellInput
+                  key={`cell-${r}-${c}`}
                   row={r}
                   col={c}
                   cell={cell}
@@ -419,6 +370,10 @@ function App() {
         &nbsp;
         <button onClick={redo} disabled={redoStack.length < 1}>
           Redo
+        </button>
+        &nbsp;
+        <button onClick={stepSolver} disabled={grid.solved}>
+          Step Solver
         </button>
       </div>
     </>
