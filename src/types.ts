@@ -40,6 +40,24 @@ export type Grid = {
   solved: boolean;
 };
 
+/** A side of the puzzle. */
+export type Side = "top" | "bottom" | "left" | "right";
+
+/** A puzzle constraint. */
+export type Constraint =
+  | {
+      kind: "edge";
+      side: Side;
+      index: number;
+      value: number;
+    }
+  | {
+      kind: "given";
+      row: number;
+      col: number;
+      value: number;
+    };
+
 /** A configured clue. */
 export type ConfigClue = {
   pos: number;

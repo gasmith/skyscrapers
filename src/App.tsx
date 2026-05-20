@@ -212,7 +212,6 @@ function App() {
       { row: 3, col: 2, value: 1 },
     ],
   };
-  */
   const config: Config = {
     size: 6,
     clues: {
@@ -238,6 +237,60 @@ function App() {
     fixedCells: [
       { row: 1, col: 3, value: 3 },
       { row: 3, col: 4, value: 4 },
+    ],
+  };
+  const config: Config = {
+    size: 6,
+    clues: {
+      top: [
+        { pos: 1, count: 3 },
+        { pos: 2, count: 3 },
+        { pos: 4, count: 5 },
+      ],
+      bottom: [],
+      left: [{ pos: 4, count: 2 }],
+      right: [
+        { pos: 0, count: 4 },
+        { pos: 2, count: 3 },
+        { pos: 3, count: 2 },
+      ],
+    },
+    fixedCells: [
+      { row: 2, col: 1, value: 5 },
+      { row: 3, col: 0, value: 1 },
+      { row: 4, col: 5, value: 3 },
+      { row: 5, col: 2, value: 1 },
+    ],
+  };
+  */
+  const config: Config = {
+    size: 6,
+    clues: {
+      top: [
+        { pos: 1, count: 3 },
+        { pos: 2, count: 2 },
+        { pos: 3, count: 3 },
+      ],
+      bottom: [
+        { pos: 0, count: 4 },
+        { pos: 2, count: 3 },
+        { pos: 4, count: 2 },
+      ],
+      left: [
+        { pos: 1, count: 3 },
+        { pos: 3, count: 3 },
+      ],
+      right: [
+        { pos: 0, count: 3 },
+        { pos: 3, count: 2 },
+        { pos: 5, count: 3 },
+      ],
+    },
+    fixedCells: [
+      { row: 0, col: 2, value: 2 },
+      { row: 1, col: 0, value: 3 },
+      { row: 3, col: 4, value: 2 },
+      { row: 4, col: 3, value: 2 },
     ],
   };
   const [grid, setGrid] = useState(makeGrid(config));
