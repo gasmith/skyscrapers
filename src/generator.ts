@@ -1,0 +1,138 @@
+import { makeGrid } from "./grid";
+import permute from "./permute";
+import { makeSolver, solverToCells, trySolve } from "./solver";
+import type { Config, Constraint, Grid } from "./types";
+import { countVisible } from "./util";
+
+function shuffle<T>(array: T[]) {
+  let idx = array.length;
+  while (idx != 0) {
+    let swapIdx = Math.floor(Math.random() * idx);
+    idx--;
+    [array[idx], array[swapIdx]] = [array[swapIdx], array[idx]];
+  }
+}
+
+function isRowCompatible(cells: number[][], row: number[]): boolean {
+  for (let c = 0; c < row.length; ++c) {
+    for (let r = 0; r < cells.length; ++r) {
+      if (row[c] === cells[r][c]) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function generateLatinSquare(size: number): number[][] {
+  const values = Array.from({ length: size }, (_, i) => i + 1);
+  const rows = permute(values);
+  shuffle(rows);
+
+  const cells: number[][] = [];
+  while (cells.length < size) {
+    const row = rows.pop()!;
+    if (isRowCompatible(cells, row)) {
+      cells.push(row);
+    }
+  }
+
+  return cells;
+}
+
+function buildEdgeConstraints(rows: number[][]): Constraint[] {
+  const constraints: Constraint[] = new Array();
+  const cols = Array.from({ length: rows.length }, () =>
+    Array.from({ length: rows.length }, () => 0),
+  );
+  for (const [r, row] of rows.entries()) {
+    for (const [c, v] of row.entries()) {
+      cols[c][r] = v;
+    }
+    constraints.push({
+      kind: "edge",
+      side: "left",
+      index: r,
+      value: countVisible(row),
+    });
+    constraints.push({
+      kind: "edge",
+      side: "right",
+      index: r,
+      value: countVisible(row.toReversed()),
+    });
+  }
+  for (const [c, col] of cols.entries()) {
+    constraints.push({
+      kind: "edge",
+      side: "top",
+      index: c,
+      value: countVisible(col),
+    });
+    constraints.push({
+      kind: "edge",
+      side: "bottom",
+      index: c,
+      value: countVisible(col.toReversed()),
+    });
+  }
+  return constraints;
+}
+
+type Puzzle = {
+  rows: number[][];
+  constraints: Constraint[];
+};
+
+function validateUnique(grid: Grid, rows: number[][]): boolean {
+  const solver = makeSolver(grid);
+  if (!trySolve(solver)) {
+    return false;
+  }
+  const cells = solverToCells(solver, grid.cells);
+  for (let r = 0; r < grid.size; ++r) {
+    for (let c = 0; c < grid.size; ++c) {
+      const cell = cells[r][c];
+      if (cell.value.length !== 1 || cell.value[0] !== rows[r][c]) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function generateUnique(size: number): Puzzle {
+  while (true) {
+    const rows = generateLatinSquare(size);
+    const constraints = buildEdgeConstraints(rows);
+    const grid = makeGrid({ size, constraints });
+    if (validateUnique(grid, rows)) {
+      return { rows, constraints };
+    }
+  }
+}
+
+function minimalize(rows: number[][], constraints: Constraint[]): Constraint[] {
+  const optional = Array.from(constraints);
+  const required: Constraint[] = [];
+  shuffle(optional);
+  while (optional.length > 0) {
+    const candidate = optional.pop()!;
+    const subset = [...optional, ...required];
+    const grid = makeGrid({
+      size: rows.length,
+      constraints: subset,
+    });
+    const solver = makeSolver(grid);
+    if (!trySolve(solver)) {
+      required.push(candidate);
+    }
+  }
+  return required;
+}
+
+export function randomPuzzle(size: number): Config {
+  const { rows, constraints } = generateUnique(size);
+  const minimal = minimalize(rows, constraints);
+  return { size, constraints: minimal };
+}

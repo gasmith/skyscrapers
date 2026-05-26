@@ -52,36 +52,14 @@ export type Constraint =
       value: number;
     }
   | {
-      kind: "given";
+      kind: "cell";
       row: number;
       col: number;
       value: number;
     };
 
-/** A configured clue. */
-export type ConfigClue = {
-  pos: number;
-  count: number;
-};
-
-/** A full set of configured clues. */
-export type ConfigClues = {
-  top: ConfigClue[];
-  bottom: ConfigClue[];
-  left: ConfigClue[];
-  right: ConfigClue[];
-};
-
-/** A configured cell value. */
-export type ConfigCell = {
-  row: number;
-  col: number;
-  value: number;
-};
-
 /** A game configuration. */
 export type Config = {
   size: number;
-  clues: ConfigClues;
-  fixedCells: ConfigCell[];
+  constraints: Constraint[];
 };

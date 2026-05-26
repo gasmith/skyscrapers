@@ -235,7 +235,7 @@ type HallGroupResult =
   | { isValid: true; changed: true; subsetMask: number; unionMask: number };
 
 /**
- * Applies Hall's elimination to a generic group of N items.
+ * Applies Hall's elimination to a generic group of `size` items.
  */
 function processGroup(
   size: number,
@@ -289,57 +289,26 @@ function processGroup(
   return { isValid: true, changed: false };
 }
 
-/**
- * Eliminates "naked subsets" within a row or column.
- */
-function eliminateNakedSubsets(solver: Solver): boolean {
-  const maxK = solver.size;
-  let changed = false;
+type EliminateFishOptions = {
+  /**
+   * The maximum number of rows/cols to consider.
+   *
+   * 2: X-Wing
+   * 3: Swordfish
+   * 4: Jellyfish
+   *
+   * If unset, defaults to 3.
+   */
+  maxGroupSize?: number;
+};
 
-  for (let r = 0; r < solver.size; r++) {
-    const result = processGroup(
-      solver.size,
-      maxK,
-      (c) => solver.cellMasks[r][c],
-      (c, mask) => {
-        solver.cellMasks[r][c] = mask;
-      },
-    );
-    if (!result.isValid) return false;
-    if (result.changed) {
-      const cols = extractIndexes(solver.size, result.unionMask);
-      console.log(`naked subset on row ${r}, cols ${JSON.stringify(cols)}`);
-      changed = true;
-    }
-  }
-
-  for (let c = 0; c < solver.size; c++) {
-    const result = processGroup(
-      solver.size,
-      maxK,
-      (r) => solver.cellMasks[r][c],
-      (r, mask) => {
-        console.log(`col naked subset: (${r},${c}) -> ${mask}`);
-        solver.cellMasks[r][c] = mask;
-      },
-    );
-    if (!result.isValid) return false;
-    if (result.changed) {
-      const rows = extractIndexes(solver.size, result.unionMask);
-      console.log(`naked subset on col ${c}, rows ${JSON.stringify(rows)}`);
-      changed = true;
-    }
-  }
-
-  return changed;
-}
-
-/**
- * Eliminates fishes (X-Wings, swordfish).
- */
-function eliminateFish(solver: Solver): boolean {
+/** Eliminates fish. */
+function eliminateFish(
+  solver: Solver,
+  options?: EliminateFishOptions,
+): boolean {
+  let maxGroupSize = options?.maxGroupSize ?? 3;
   // X-Wings and swordfish only.
-  const maxK = 3;
   let changed = false;
   for (let v = 0; v < solver.size; v++) {
     const valBit = 1 << v;
@@ -349,7 +318,7 @@ function eliminateFish(solver: Solver): boolean {
     // columns in other rows.
     const rowResult = processGroup(
       solver.size,
-      maxK,
+      maxGroupSize,
       // Getter: Return a bitmask of valid COLUMNS for value 'v' in row 'r'
       (r) => {
         let colMask = 0;
@@ -380,7 +349,7 @@ function eliminateFish(solver: Solver): boolean {
     // For K columns, if 'v' can only go in K rows, eliminate 'v' from those rows in other columns.
     const colResult = processGroup(
       solver.size,
-      maxK,
+      maxGroupSize,
       // Getter: Return a bitmask of valid ROWS for value 'v' in column 'c'
       (c) => {
         let rowMask = 0;
@@ -465,7 +434,7 @@ function eliminateByChaining(solver: Solver): boolean {
         // If we've just forced ruledOut for (rr, cc), and (rn, cn) is on the
         // same row or column as the original cell, then (rn, cn) cannot have
         // ruledOut.
-        if (ruledOut === vv && (r === rr || c === cn)) {
+        if (ruledOut === vv && (r === rn || c === cn)) {
           console.log(`bfs ended at (${rn},${cn})`);
           solver.cellMasks[rn][cn] = cellMask & ~(1 << (vv - 1));
           return true;
@@ -515,10 +484,6 @@ export function solveIter(solver: Solver): boolean {
   const c = propagateColsToCells(solver);
   const d = propagateCellsToRows(solver);
   if (a || b || c || d) {
-    return true;
-  }
-
-  if (eliminateNakedSubsets(solver)) {
     return true;
   }
 

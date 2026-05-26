@@ -1,147 +1,10 @@
 import { useState } from "react";
 import "./App.css";
 import React from "react";
-import type { Cell, Clue, Config, ConfigClue, Grid } from "./types.ts";
+import type { Cell, Clue, Grid } from "./types.ts";
 import { makeSolver, solveIter, solverToCells } from "./solver.ts";
-
-/** Creates a square matrix of empty cells. */
-function makeEmptyCells(size: number): Cell[][] {
-  return Array.from({ length: size }, () =>
-    Array.from({ length: size }, () => {
-      return {
-        fixed: false,
-        value: [],
-        error: false,
-      };
-    }),
-  );
-}
-
-/** Creates the clue array. */
-function makeClueArray(size: number, config: ConfigClue[]): Clue[] {
-  const clues: Clue[] = Array.from({ length: size }, () => {
-    return { count: null, error: false };
-  });
-  for (const c of config) {
-    clues[c.pos].count = c.count;
-  }
-  return clues;
-}
-
-/** Constructs a grid from the provided config. */
-function makeGrid(config: Config): Grid {
-  const clues = {
-    top: makeClueArray(config.size, config.clues.top),
-    bottom: makeClueArray(config.size, config.clues.bottom),
-    left: makeClueArray(config.size, config.clues.left),
-    right: makeClueArray(config.size, config.clues.right),
-  };
-  const cells = makeEmptyCells(config.size);
-  for (const c of config.fixedCells) {
-    const cell = cells[c.row][c.col];
-    cell.fixed = true;
-    cell.value = [c.value];
-  }
-  return {
-    size: config.size,
-    clues,
-    cells,
-    solved: false,
-  };
-}
-
-/** Validates a clue, or marks it with an error. */
-function validateClue(clue: Clue, line: number[], complete: boolean) {
-  if (clue.count === null) {
-    return;
-  }
-  let max = 0;
-  let visible = 0;
-  for (const value of line) {
-    if (value > max) {
-      visible++;
-      max = value;
-    }
-  }
-  clue.error = (complete && visible != clue.count) || visible > clue.count;
-}
-
-/** Validates the grid, marking cells and clues with errors. */
-function validateGrid(grid: Grid) {
-  // Clear previous error states.
-  grid.solved = true;
-  for (let col = 0; col < grid.size; col++) {
-    grid.clues.top[col].error = false;
-    grid.clues.bottom[col].error = false;
-  }
-  for (let row = 0; row < grid.size; row++) {
-    grid.clues.left[row].error = false;
-    grid.clues.right[row].error = false;
-    for (let col = 0; col < grid.size; col++) {
-      grid.cells[row][col].error = false;
-    }
-  }
-
-  for (let row = 0; row < grid.size; row++) {
-    const line: number[] = new Array();
-    const seen: Map<number, number> = new Map();
-    let complete = true;
-    for (let col = 0; col < grid.size; col++) {
-      const cell = grid.cells[row][col];
-      if (cell.value.length != 1) {
-        complete = false;
-        grid.solved = false;
-        continue;
-      }
-      const value = cell.value[0];
-      line.push(value);
-      const prevCol = seen.get(value);
-      if (prevCol === undefined) {
-        seen.set(value, col);
-        continue;
-      }
-      cell.error = true;
-      grid.cells[row][prevCol].error = true;
-      grid.solved = false;
-    }
-    validateClue(grid.clues.left[row], line, complete);
-    line.reverse();
-    validateClue(grid.clues.right[row], line, complete);
-    if (grid.clues.left[row].error || grid.clues.right[row].error) {
-      grid.solved = false;
-    }
-  }
-
-  for (let col = 0; col < grid.size; col++) {
-    const line: number[] = new Array();
-    const seen: Map<number, number> = new Map();
-    let complete = true;
-    for (let row = 0; row < grid.size; row++) {
-      const cell = grid.cells[row][col];
-      if (cell.value.length != 1) {
-        complete = false;
-        grid.solved = false;
-        continue;
-      }
-      const value = cell.value[0];
-      line.push(value);
-      const prevRow = seen.get(value);
-      if (prevRow === undefined) {
-        seen.set(value, row);
-        continue;
-      }
-      cell.error = true;
-      grid.cells[prevRow][col].error = true;
-      grid.solved = false;
-    }
-    validateClue(grid.clues.top[col], line, complete);
-    line.reverse();
-    validateClue(grid.clues.bottom[col], line, complete);
-    if (grid.clues.top[col].error || grid.clues.bottom[col].error) {
-      grid.solved = false;
-    }
-  }
-}
+import { makeGrid, validateGrid } from "./grid.ts";
+import { randomPuzzle } from "./generator.ts";
 
 type onSetCellFunc = (r: number, c: number, values: number[]) => any;
 
@@ -191,108 +54,22 @@ function App() {
   /*
   const config: Config = {
     size: 6,
-    clues: {
-      top: [{ pos: 5, count: 4 }],
-      bottom: [
-        { pos: 2, count: 1 },
-        { pos: 3, count: 2 },
-      ],
-      left: [
-        { pos: 0, count: 5 },
-        { pos: 1, count: 3 },
-      ],
-      right: [
-        { pos: 1, count: 3 },
-        { pos: 2, count: 4 },
-        { pos: 3, count: 3 },
-      ],
-    },
-    fixedCells: [
-      { row: 2, col: 1, value: 5 },
-      { row: 3, col: 2, value: 1 },
-    ],
-  };
-  const config: Config = {
-    size: 6,
-    clues: {
-      top: [
-        { pos: 2, count: 3 },
-        { pos: 3, count: 3 },
-      ],
-      bottom: [
-        { pos: 0, count: 3 },
-        { pos: 2, count: 3 },
-        { pos: 3, count: 4 },
-      ],
-      left: [
-        { pos: 0, count: 2 },
-        { pos: 2, count: 3 },
-      ],
-      right: [
-        { pos: 2, count: 2 },
-        { pos: 4, count: 4 },
-        { pos: 5, count: 2 },
-      ],
-    },
-    fixedCells: [
-      { row: 1, col: 3, value: 3 },
-      { row: 3, col: 4, value: 4 },
-    ],
-  };
-  const config: Config = {
-    size: 6,
-    clues: {
-      top: [
-        { pos: 1, count: 3 },
-        { pos: 2, count: 3 },
-        { pos: 4, count: 5 },
-      ],
-      bottom: [],
-      left: [{ pos: 4, count: 2 }],
-      right: [
-        { pos: 0, count: 4 },
-        { pos: 2, count: 3 },
-        { pos: 3, count: 2 },
-      ],
-    },
-    fixedCells: [
-      { row: 2, col: 1, value: 5 },
-      { row: 3, col: 0, value: 1 },
-      { row: 4, col: 5, value: 3 },
-      { row: 5, col: 2, value: 1 },
+    constraints: [
+      { kind: "edge", side: "top", index: 1, value: 1 },
+      { kind: "edge", side: "top", index: 2, value: 4 },
+      { kind: "edge", side: "top", index: 3, value: 2 },
+      { kind: "edge", side: "top", index: 5, value: 4 },
+      { kind: "edge", side: "bottom", index: 1, value: 4 },
+      { kind: "edge", side: "bottom", index: 3, value: 1 },
+      { kind: "edge", side: "bottom", index: 5, value: 3 },
+      { kind: "edge", side: "left", index: 2, value: 2 },
+      { kind: "edge", side: "left", index: 4, value: 2 },
+      { kind: "edge", side: "right", index: 1, value: 4 },
+      { kind: "edge", side: "right", index: 4, value: 3 },
     ],
   };
   */
-  const config: Config = {
-    size: 6,
-    clues: {
-      top: [
-        { pos: 1, count: 3 },
-        { pos: 2, count: 2 },
-        { pos: 3, count: 3 },
-      ],
-      bottom: [
-        { pos: 0, count: 4 },
-        { pos: 2, count: 3 },
-        { pos: 4, count: 2 },
-      ],
-      left: [
-        { pos: 1, count: 3 },
-        { pos: 3, count: 3 },
-      ],
-      right: [
-        { pos: 0, count: 3 },
-        { pos: 3, count: 2 },
-        { pos: 5, count: 3 },
-      ],
-    },
-    fixedCells: [
-      { row: 0, col: 2, value: 2 },
-      { row: 1, col: 0, value: 3 },
-      { row: 3, col: 4, value: 2 },
-      { row: 4, col: 3, value: 2 },
-    ],
-  };
+  const config = randomPuzzle(6);
   const [grid, setGrid] = useState(makeGrid(config));
   const [undoStack, setUndoStack] = useState<Grid[]>([grid]);
   const [redoStack, setRedoStack] = useState<Grid[]>([]);
