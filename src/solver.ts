@@ -399,12 +399,12 @@ function eliminateByChaining(solver: Solver): boolean {
       Array.from({ length: solver.size }, () => 0),
     );
     forced[r][c] = v2;
-    console.log(`starting bfs from (${r}, ${c}) ruling out ${v1}`);
+    //console.log(`starting bfs from (${r}, ${c}) ruling out ${v1}`);
     const bfsQueue: number[][] = [[r, c]];
     while (bfsQueue.length > 0) {
       const [rr, cc] = bfsQueue.shift()!;
       const vv = forced[rr][cc];
-      console.log(`visit (${rr}, ${cc}) force ${vv}`);
+      //console.log(`visit (${rr}, ${cc}) force ${vv}`);
 
       // Iterate over adjacent cells.
       const neighbors = [];
@@ -435,13 +435,13 @@ function eliminateByChaining(solver: Solver): boolean {
         // same row or column as the original cell, then (rn, cn) cannot have
         // ruledOut.
         if (ruledOut === vv && (r === rn || c === cn)) {
-          console.log(`bfs ended at (${rn},${cn})`);
+          //console.log(`bfs ended at (${rn},${cn})`);
           solver.cellMasks[rn][cn] = cellMask & ~(1 << (vv - 1));
           return true;
         }
       }
     }
-    console.log(`bfs ended without finding a match`);
+    //console.log(`bfs ended without finding a match`);
     return false;
   }
 

@@ -44,7 +44,7 @@ export function makeGrid(config: Config): Grid {
 }
 
 /** Validates a clue, or marks it with an error. */
-function validateClue(clue: Clue, line: number[], complete: boolean) {
+function validateClue(clue: Clue, line: number[]) {
   if (clue.count === null) {
     return;
   }
@@ -56,7 +56,7 @@ function validateClue(clue: Clue, line: number[], complete: boolean) {
       max = value;
     }
   }
-  clue.error = (complete && visible != clue.count) || visible > clue.count;
+  clue.error = visible != clue.count;
 }
 
 /** Validates the grid, marking cells and clues with errors. */
@@ -97,9 +97,11 @@ export function validateGrid(grid: Grid) {
       grid.cells[row][prevCol].error = true;
       grid.solved = false;
     }
-    validateClue(grid.clues.left[row], line, complete);
-    line.reverse();
-    validateClue(grid.clues.right[row], line, complete);
+    if (complete) {
+      validateClue(grid.clues.left[row], line);
+      line.reverse();
+      validateClue(grid.clues.right[row], line);
+    }
     if (grid.clues.left[row].error || grid.clues.right[row].error) {
       grid.solved = false;
     }
@@ -127,9 +129,11 @@ export function validateGrid(grid: Grid) {
       grid.cells[prevRow][col].error = true;
       grid.solved = false;
     }
-    validateClue(grid.clues.top[col], line, complete);
-    line.reverse();
-    validateClue(grid.clues.bottom[col], line, complete);
+    if (complete) {
+      validateClue(grid.clues.top[col], line);
+      line.reverse();
+      validateClue(grid.clues.bottom[col], line);
+    }
     if (grid.clues.top[col].error || grid.clues.bottom[col].error) {
       grid.solved = false;
     }
