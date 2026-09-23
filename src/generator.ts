@@ -132,6 +132,7 @@ function minimalize(rows: number[][], constraints: Constraint[]): Constraint[] {
 }
 
 export function randomPuzzle(size: number): Config {
+  console.log("generating random puzzle");
   const { rows, constraints } = generateUnique(size);
   const minimal = minimalize(rows, constraints);
   return { size, constraints: minimal };

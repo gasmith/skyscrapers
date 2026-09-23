@@ -128,6 +128,9 @@ function propagateRowsToCells(solver: Solver): boolean {
       }
     }
   }
+  if (changed) {
+    propagateCellsToCols(solver);
+  }
   return changed;
 }
 
@@ -150,6 +153,9 @@ function propagateColsToCells(solver: Solver): boolean {
         changed = true;
       }
     }
+  }
+  if (changed) {
+    propagateCellsToRows(solver);
   }
   return changed;
 }
@@ -478,20 +484,23 @@ export function isSolved(solver: Solver): boolean {
 
 /** One iteration of constraint propagation, returns true if progress made. */
 export function solveIter(solver: Solver): boolean {
-  // Try simple CSP first.
-  const a = propagateRowsToCells(solver);
-  const b = propagateCellsToCols(solver);
-  const c = propagateColsToCells(solver);
-  const d = propagateCellsToRows(solver);
-  if (a || b || c || d) {
+  if (propagateRowsToCells(solver)) {
+    console.log("rows -> cells");
     return true;
   }
-
+  if (propagateColsToCells(solver)) {
+    console.log("cols -> cells");
+    return true;
+  }
   if (eliminateFish(solver)) {
+    console.log("fish");
     return true;
   }
-
-  return eliminateByChaining(solver);
+  if (eliminateByChaining(solver)) {
+    console.log("chain");
+    return true;
+  }
+  return false;
 }
 
 /** Attempts to solve with constraint propagation, returns true if fully solved. */
@@ -505,7 +514,10 @@ export function trySolve(solver: Solver): boolean {
 }
 
 /** Propagates solver cell state to the grid as pencil marks. */
-export function solverToCells(solver: Solver, cells: Cell[][]): Cell[][] {
+export function solverToCells(
+  solver: Pick<Solver, "size" | "cellMasks">,
+  cells: Cell[][],
+): Cell[][] {
   const fullMask = (1 << solver.size) - 1;
 
   function matchesMask(cell: Cell, mask: number): boolean {

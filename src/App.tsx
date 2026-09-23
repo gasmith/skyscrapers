@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import "./App.css";
 import React from "react";
-import type { Cell, Clue, Grid } from "./types.ts";
+import type { Cell, Clue, Config, Grid } from "./types.ts";
 import { makeSolver, solveIter, solverToCells } from "./solver.ts";
 import { makeGrid, validateGrid } from "./grid.ts";
 import { randomPuzzle } from "./generator.ts";
@@ -51,26 +51,31 @@ function ClueDiv({ clue }: { clue: Clue }) {
 }
 
 function App() {
-  /*
-  const config: Config = {
+  const config: RefObject<Config | null> = React.useRef({
     size: 6,
     constraints: [
-      { kind: "edge", side: "top", index: 1, value: 1 },
-      { kind: "edge", side: "top", index: 2, value: 4 },
+      { kind: "edge", side: "top", index: 1, value: 3 },
       { kind: "edge", side: "top", index: 3, value: 2 },
-      { kind: "edge", side: "top", index: 5, value: 4 },
-      { kind: "edge", side: "bottom", index: 1, value: 4 },
-      { kind: "edge", side: "bottom", index: 3, value: 1 },
-      { kind: "edge", side: "bottom", index: 5, value: 3 },
+      { kind: "edge", side: "bottom", index: 1, value: 1 },
+      { kind: "edge", side: "bottom", index: 4, value: 4 },
+      { kind: "edge", side: "left", index: 1, value: 4 },
       { kind: "edge", side: "left", index: 2, value: 2 },
-      { kind: "edge", side: "left", index: 4, value: 2 },
-      { kind: "edge", side: "right", index: 1, value: 4 },
+      { kind: "edge", side: "right", index: 0, value: 1 },
+      { kind: "edge", side: "right", index: 2, value: 3 },
+      { kind: "edge", side: "right", index: 3, value: 3 },
       { kind: "edge", side: "right", index: 4, value: 3 },
+      { kind: "edge", side: "right", index: 5, value: 3 },
+      { kind: "cell", row: 4, col: 4, value: 2 },
+      { kind: "cell", row: 5, col: 2, value: 3 },
     ],
-  };
+  });
+  /*
+  const config: RefObject<Config | null> = React.useRef(null);
   */
-  const config = randomPuzzle(6);
-  const [grid, setGrid] = useState(makeGrid(config));
+  if (config.current === null) {
+    config.current = randomPuzzle(6);
+  }
+  const [grid, setGrid] = useState(makeGrid(config.current));
   const [undoStack, setUndoStack] = useState<Grid[]>([grid]);
   const [redoStack, setRedoStack] = useState<Grid[]>([]);
 
