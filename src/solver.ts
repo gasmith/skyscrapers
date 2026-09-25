@@ -1,5 +1,5 @@
 import permute from "./permute";
-import type { Cell, Grid } from "./types";
+import type { Cell, Grid, Hint, Pos } from "./types";
 import { countVisible, popcount } from "./util";
 
 /** A permutation of values, and the visibility counts from each side. */
@@ -108,110 +108,85 @@ export function makeSolver(grid: Grid): Solver {
   return { size: grid.size, rows, cols, cellMasks };
 }
 
-function propagateRowsToCells(solver: Solver): boolean {
-  let changed = false;
+/** Propagates row/col permutation constraints to cells. */
+function propagateToCells(
+  solver: Solver,
+  getMask: (row: number, col: number) => number,
+): Pos[] {
+  let cells: Pos[] = [];
   for (let r = 0; r < solver.size; ++r) {
     for (let c = 0; c < solver.size; ++c) {
-      let mask = 0;
-      for (const row of solver.rows[r]) {
-        const value = row.values[c];
-        mask |= 1 << (value - 1);
-      }
+      const mask = getMask(r, c);
       const prev = solver.cellMasks[r][c];
       solver.cellMasks[r][c] &= mask;
       if (prev != solver.cellMasks[r][c]) {
-        /*
-        const bits = (solver.cellMasks[r][c] >>> 0).toString(2);
-        console.log(`row constrained (${r},${c}): ${bits}`);
-        */
-        changed = true;
+        cells.push({ row: r, col: c });
       }
     }
   }
-  if (changed) {
-    propagateCellsToCols(solver);
-  }
-  return changed;
+  return cells;
 }
 
-function propagateColsToCells(solver: Solver): boolean {
-  let changed = false;
-  for (let r = 0; r < solver.size; ++r) {
-    for (let c = 0; c < solver.size; ++c) {
-      let mask = 0;
-      for (const col of solver.cols[c]) {
-        const value = col.values[r];
-        mask |= 1 << (value - 1);
+/** Propagates cell constraints to row/col permutations. */
+function propagateFromCells(
+  solver: Solver,
+  cells: Pos[],
+  getPermutations: (row: number, col: number) => PermutationInfo[],
+  getValue: (p: PermutationInfo, row: number, col: number) => number,
+) {
+  for (const { row: r, col: c } of cells) {
+    const mask = solver.cellMasks[r][c];
+    const perms = getPermutations(r, c);
+    let i = 0;
+    while (i < perms.length) {
+      let perm = perms[i];
+      const value = getValue(perm, r, c);
+      const bit = 1 << (value - 1);
+      if ((bit & mask) === 0) {
+        perms.splice(i, 1);
+        continue;
       }
-      const prev = solver.cellMasks[r][c];
-      solver.cellMasks[r][c] &= mask;
-      if (prev != solver.cellMasks[r][c]) {
-        /*
-        const bits = (solver.cellMasks[r][c] >>> 0).toString(2);
-        console.log(`col constrained (${r},${c}): ${bits}`);
-        */
-        changed = true;
-      }
+      i++;
     }
   }
-  if (changed) {
-    propagateCellsToRows(solver);
-  }
-  return changed;
 }
 
-function propagateCellsToCols(solver: Solver): boolean {
-  let changed = false;
-  for (let c = 0; c < solver.size; ++c) {
-    const cols = solver.cols[c];
-    let ci = 0;
-    while (ci < cols.length) {
-      const col = cols[ci];
-      let keep = true;
-      for (let r = 0; r < solver.size; ++r) {
-        let mask = solver.cellMasks[r][c];
-        let bit = 1 << (col.values[r] - 1);
-        if ((bit & mask) === 0) {
-          keep = false;
-          break;
-        }
-      }
-      if (keep) {
-        ci++;
-      } else {
-        cols.splice(ci, 1);
-        changed = true;
-      }
+/** Propagates row permutation constraints to cells and columns. */
+function propagateRowConstraints(solver: Solver): Pos[] {
+  const cells = propagateToCells(solver, (r, c) => {
+    let mask = 0;
+    for (const row of solver.rows[r]) {
+      const value = row.values[c];
+      mask |= 1 << (value - 1);
     }
-  }
-  return changed;
+    return mask;
+  });
+  propagateFromCells(
+    solver,
+    cells,
+    (_, c) => solver.cols[c],
+    (col, r) => col.values[r],
+  );
+  return cells;
 }
 
-function propagateCellsToRows(solver: Solver): boolean {
-  let changed = false;
-  for (let r = 0; r < solver.size; ++r) {
-    const rows = solver.rows[r];
-    let ri = 0;
-    while (ri < rows.length) {
-      const row = rows[ri];
-      let keep = true;
-      for (let c = 0; c < solver.size; ++c) {
-        let mask = solver.cellMasks[r][c];
-        let bit = 1 << (row.values[c] - 1);
-        if ((bit & mask) === 0) {
-          keep = false;
-          break;
-        }
-      }
-      if (keep) {
-        ri++;
-      } else {
-        rows.splice(ri, 1);
-        changed = true;
-      }
+/** Propagates column permutation constraints to cells and rows. */
+function propagateColConstraints(solver: Solver): Pos[] {
+  const cells = propagateToCells(solver, (r, c) => {
+    let mask = 0;
+    for (const col of solver.cols[c]) {
+      const value = col.values[r];
+      mask |= 1 << (value - 1);
     }
-  }
-  return changed;
+    return mask;
+  });
+  propagateFromCells(
+    solver,
+    cells,
+    (r) => solver.rows[r],
+    (row, _, c) => row.values[c],
+  );
+  return cells;
 }
 
 /** Extracts an array of values from a bitmask. */
@@ -308,14 +283,19 @@ type EliminateFishOptions = {
   maxGroupSize?: number;
 };
 
+type Fish = {
+  rows: number[];
+  cols: number[];
+  value: number;
+};
+
 /** Eliminates fish. */
 function eliminateFish(
   solver: Solver,
   options?: EliminateFishOptions,
-): boolean {
+): Fish | undefined {
   let maxGroupSize = options?.maxGroupSize ?? 3;
   // X-Wings and swordfish only.
-  let changed = false;
   for (let v = 0; v < solver.size; v++) {
     const valBit = 1 << v;
 
@@ -342,13 +322,15 @@ function eliminateFish(
         }
       },
     );
-    if (!rowResult.isValid) return false;
+    if (!rowResult.isValid) return;
     if (rowResult.changed) {
       const rows = extractIndexes(solver.size, rowResult.subsetMask);
       const cols = extractIndexes(solver.size, rowResult.unionMask);
-      console.log(`fish for ${v + 1} found on rows ${rows} cols ${cols}`);
-      changed = true;
-      break;
+      return {
+        rows,
+        cols,
+        value: v + 1,
+      };
     }
 
     // Column-to-Row evaluation for value 'v'
@@ -373,18 +355,24 @@ function eliminateFish(
         }
       },
     );
-    if (!colResult.isValid) return false;
+    if (!colResult.isValid) return;
     if (colResult.changed) {
       const cols = extractIndexes(solver.size, colResult.subsetMask);
       const rows = extractIndexes(solver.size, colResult.unionMask);
-      console.log(`fish for ${v + 1} found on rows ${rows} cols ${cols}`);
-      changed = true;
-      break;
+      return {
+        rows,
+        cols,
+        value: v + 1,
+      };
     }
   }
-
-  return changed;
 }
+
+type Chain = {
+  start: Pos;
+  end: Pos;
+  value: number;
+};
 
 /**
  * Looks for chaining paths of two-valued cells, where:
@@ -396,8 +384,8 @@ function eliminateFish(
  *
  * Any other cell along X cannot be value N.
  */
-function eliminateByChaining(solver: Solver): boolean {
-  function bfs(r: number, c: number, v1: number, v2: number): boolean {
+function eliminateByChaining(solver: Solver): Chain | undefined {
+  function bfs(r: number, c: number, v1: number, v2: number): Pos | undefined {
     // We treat v1 as the value that was "ruled out", and v2 as the value that
     // was forced for the first cell.
     const ruledOut = v1;
@@ -405,12 +393,10 @@ function eliminateByChaining(solver: Solver): boolean {
       Array.from({ length: solver.size }, () => 0),
     );
     forced[r][c] = v2;
-    //console.log(`starting bfs from (${r}, ${c}) ruling out ${v1}`);
     const bfsQueue: number[][] = [[r, c]];
     while (bfsQueue.length > 0) {
       const [rr, cc] = bfsQueue.shift()!;
       const vv = forced[rr][cc];
-      //console.log(`visit (${rr}, ${cc}) force ${vv}`);
 
       // Iterate over adjacent cells.
       const neighbors = [];
@@ -441,14 +427,11 @@ function eliminateByChaining(solver: Solver): boolean {
         // same row or column as the original cell, then (rn, cn) cannot have
         // ruledOut.
         if (ruledOut === vv && (r === rn || c === cn)) {
-          //console.log(`bfs ended at (${rn},${cn})`);
           solver.cellMasks[rn][cn] = cellMask & ~(1 << (vv - 1));
-          return true;
+          return { row: rn, col: cn };
         }
       }
     }
-    //console.log(`bfs ended without finding a match`);
-    return false;
   }
 
   for (let r = 0; r < solver.size; ++r) {
@@ -458,16 +441,19 @@ function eliminateByChaining(solver: Solver): boolean {
       if (bits.length !== 2) {
         continue;
       }
-      if (bfs(r, c, bits[0], bits[1])) {
-        return true;
-      }
-      if (bfs(r, c, bits[1], bits[0])) {
-        return true;
+      // Try eliminating each of the values.
+      for (let i = 0; i < 2; ++i) {
+        const pos = bfs(r, c, bits[i ^ 0], bits[i ^ 1]);
+        if (pos) {
+          return {
+            start: { row: r, col: c },
+            end: pos,
+            value: bits[i ^ 0],
+          };
+        }
       }
     }
   }
-
-  return false;
 }
 
 export function isSolved(solver: Solver): boolean {
@@ -483,33 +469,31 @@ export function isSolved(solver: Solver): boolean {
 }
 
 /** One iteration of constraint propagation, returns true if progress made. */
-export function solveIter(solver: Solver): boolean {
-  if (propagateRowsToCells(solver)) {
-    console.log("rows -> cells");
-    return true;
+export function solveIter(solver: Solver): Hint | undefined {
+  let cells = propagateRowConstraints(solver);
+  if (cells.length > 0) {
+    const rows = [...new Set(cells.map((c) => c.row))];
+    return { kind: "row", rows };
   }
-  if (propagateColsToCells(solver)) {
-    console.log("cols -> cells");
-    return true;
+  cells = propagateColConstraints(solver);
+  if (cells.length > 0) {
+    const cols = [...new Set(cells.map((c) => c.col))];
+    return { kind: "col", cols };
   }
-  if (eliminateFish(solver)) {
-    console.log("fish");
-    return true;
+  const fish = eliminateFish(solver);
+  if (fish) {
+    return { kind: "fish", ...fish };
   }
-  if (eliminateByChaining(solver)) {
-    console.log("chain");
-    return true;
+  const chain = eliminateByChaining(solver);
+  if (chain) {
+    return { kind: "chain", ...chain };
   }
-  return false;
+  return undefined;
 }
 
 /** Attempts to solve with constraint propagation, returns true if fully solved. */
 export function trySolve(solver: Solver): boolean {
-  while (true) {
-    if (!solveIter(solver)) {
-      break;
-    }
-  }
+  while (solveIter(solver)) {}
   return isSolved(solver);
 }
 

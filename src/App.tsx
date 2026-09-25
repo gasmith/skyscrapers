@@ -1,7 +1,7 @@
 import { useState, type RefObject } from "react";
 import "./App.css";
 import React from "react";
-import type { Cell, Clue, Config, Grid } from "./types.ts";
+import type { Cell, Clue, Config, Grid, Hint } from "./types.ts";
 import { makeSolver, solveIter, solverToCells } from "./solver.ts";
 import { makeGrid, validateGrid } from "./grid.ts";
 import { randomPuzzle } from "./generator.ts";
@@ -76,6 +76,7 @@ function App() {
     config.current = randomPuzzle(6);
   }
   const [grid, setGrid] = useState(makeGrid(config.current));
+  const [hint, setHint] = useState<Hint | undefined>(undefined);
   const [undoStack, setUndoStack] = useState<Grid[]>([grid]);
   const [redoStack, setRedoStack] = useState<Grid[]>([]);
 
@@ -93,6 +94,7 @@ function App() {
       validateGrid(next);
       setUndoStack([...undoStack, next]);
       setRedoStack([]);
+      setHint(undefined);
       return next;
     });
   }
@@ -104,6 +106,7 @@ function App() {
       setRedoStack([]);
       validateGrid(init);
       setGrid(init);
+      setHint(undefined);
     }
   }
 
@@ -115,6 +118,7 @@ function App() {
       setRedoStack([...redoStack, last]);
       validateGrid(desired);
       setGrid(desired);
+      setHint(undefined);
     }
   }
 
@@ -125,7 +129,13 @@ function App() {
       setRedoStack(redoStack.slice(0, redoStack.length - 1));
       validateGrid(last);
       setGrid(last);
+      setHint(undefined);
     }
+  }
+
+  function getHint() {
+    const solver = makeSolver(grid);
+    setHint(solveIter(solver));
   }
 
   function stepSolver() {
@@ -134,8 +144,9 @@ function App() {
         return prev;
       }
       const solver = makeSolver(prev);
-      const changed = solveIter(solver);
-      if (!changed) {
+      const hint = solveIter(solver);
+      setHint(hint);
+      if (!hint) {
         return prev;
       }
       const cells = solverToCells(solver, prev.cells);
@@ -207,9 +218,16 @@ function App() {
           Redo
         </button>
         &nbsp;
+        <button onClick={getHint} disabled={grid.solved}>
+          Get Hint
+        </button>
+        &nbsp;
         <button onClick={stepSolver} disabled={grid.solved}>
           Step Solver
         </button>
+        <br />
+        <br />
+        <div className="font-mono">{hint ? JSON.stringify(hint) : ""}</div>
       </div>
     </>
   );

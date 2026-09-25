@@ -63,3 +63,31 @@ export type Config = {
   size: number;
   constraints: Constraint[];
 };
+
+export type Pos = {
+  row: number;
+  col: number;
+};
+
+/** A hint about where to look for the next constraint. */
+export type Hint =
+  | {
+      kind: "row";
+      rows: number[];
+    }
+  | {
+      kind: "col";
+      cols: number[];
+    }
+  | {
+      kind: "fish";
+      rows: number[];
+      cols: number[];
+      value: number;
+    }
+  | {
+      kind: "chain";
+      start: Pos;
+      end: Pos;
+      value: number;
+    };
