@@ -5,6 +5,7 @@ import type { Cell, Clue, Config, Grid, Hint } from "./types.ts";
 import { makeSolver, solveIter, solverToCells } from "./solver.ts";
 import { makeGrid, validateGrid } from "./grid.ts";
 import { randomPuzzle } from "./generator.ts";
+import { parseConfig } from "./config.ts";
 
 type onSetCellFunc = (r: number, c: number, values: number[]) => any;
 
@@ -51,24 +52,9 @@ function ClueDiv({ clue }: { clue: Clue }) {
 }
 
 function App() {
-  const config: RefObject<Config | null> = React.useRef({
-    size: 6,
-    constraints: [
-      { kind: "edge", side: "top", index: 1, value: 3 },
-      { kind: "edge", side: "top", index: 3, value: 2 },
-      { kind: "edge", side: "bottom", index: 1, value: 1 },
-      { kind: "edge", side: "bottom", index: 4, value: 4 },
-      { kind: "edge", side: "left", index: 1, value: 4 },
-      { kind: "edge", side: "left", index: 2, value: 2 },
-      { kind: "edge", side: "right", index: 0, value: 1 },
-      { kind: "edge", side: "right", index: 2, value: 3 },
-      { kind: "edge", side: "right", index: 3, value: 3 },
-      { kind: "edge", side: "right", index: 4, value: 3 },
-      { kind: "edge", side: "right", index: 5, value: 3 },
-      { kind: "cell", row: 4, col: 4, value: 2 },
-      { kind: "cell", row: 5, col: 2, value: 3 },
-    ],
-  });
+  const config: RefObject<Config | null> = React.useRef(
+    parseConfig("s6;t.3.142;b.32..1;l..2.4;r.2.4;c532;c251"),
+  );
   /*
   const config: RefObject<Config | null> = React.useRef(null);
   */

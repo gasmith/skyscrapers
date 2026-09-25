@@ -1,0 +1,64 @@
+import type { Config, Constraint, Side } from "./types";
+
+function parseEdgeConstraints(
+  constraints: Constraint[],
+  side: Side,
+  s: string,
+) {
+  for (let i = 0; i < s.length; ++i) {
+    const value = parseInt(s[i]);
+    if (isNaN(value)) {
+      continue;
+    }
+    constraints.push({ kind: "edge", side, index: i, value });
+  }
+}
+
+function parseCellConstraint(constraints: Constraint[], s: string) {
+  const parts = s
+    .split("")
+    .map((v) => parseInt(v))
+    .filter((v) => !isNaN(v));
+  if (parts.length === 3) {
+    const [row, col, value] = parts;
+    constraints.push({ kind: "cell", row, col, value });
+  }
+}
+
+export function parseConfig(s: string): Config {
+  let size = 0;
+  const constraints: Constraint[] = [];
+  const parts = s.split(";");
+  for (const part of parts) {
+    const value = part.slice(1);
+    switch (part[0].toLowerCase()) {
+      case "s":
+        size = parseInt(value);
+        break;
+      case "t":
+        parseEdgeConstraints(constraints, "top", value);
+        break;
+      case "b":
+        parseEdgeConstraints(constraints, "bottom", value);
+        break;
+      case "l":
+        parseEdgeConstraints(constraints, "left", value);
+        break;
+      case "r":
+        parseEdgeConstraints(constraints, "right", value);
+        break;
+      case "c":
+        parseCellConstraint(constraints, value);
+        break;
+    }
+  }
+  if (size === 0) {
+    const maxIndex = constraints
+      .map((c) => (c.kind === "edge" ? c.index : Math.max(c.row, c.col)))
+      .reduce((a, b) => Math.max(a, b), -Infinity);
+    if (maxIndex >= 0) {
+      size = maxIndex + 1;
+    }
+  }
+  return { size, constraints };
+}
