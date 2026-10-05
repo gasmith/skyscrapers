@@ -9,21 +9,45 @@ import { parseConfig } from "./config.ts";
 
 type onSetCellFunc = (r: number, c: number, values: number[]) => any;
 
+function hintAffectsCell(row: number, col: number, hint: Hint): boolean {
+  switch (hint.kind) {
+    case "row":
+      return hint.rows.indexOf(row) >= 0;
+    case "col":
+      return hint.cols.indexOf(col) >= 0;
+    case "fish":
+      return hint.rows.indexOf(row) >= 0 && hint.cols.indexOf(col) >= 0;
+    case "chain":
+      const pos = { row, col };
+      return hint.start === pos || hint.end === pos;
+  }
+}
+
 type CellInputParams = {
   row: number;
   col: number;
   cell: Cell;
   gridSize: number;
   onSetCell: onSetCellFunc;
+  hint: Hint | undefined;
 };
 function CellInput(params: CellInputParams) {
-  const { row, col, cell, gridSize, onSetCell } = params;
+  const { row, col, cell, gridSize, onSetCell, hint } = params;
+  const isHinted = hint ? hintAffectsCell(row, col, hint) : false;
   return (
     <input
       style={{
         textAlign: "center",
         fontWeight: cell.value.length == 1 ? "bold" : "normal",
+        fontSize: cell.value.length == 1 ? "24px" : "inherit",
         color: cell.error ? "red" : "",
+        width: "60px",
+        height: "60px",
+        margin: "4px",
+        borderStyle: "solid",
+        borderWidth: 2,
+        borderRadius: 4,
+        borderColor: isHinted ? "#ffff00" : "#444444",
       }}
       key={`${row}-${col}`}
       type="text"
@@ -38,7 +62,6 @@ function CellInput(params: CellInputParams) {
         unique.sort();
         onSetCell(row, col, unique);
       }}
-      className="w-[60px] h-[60px] text-center border text-xl"
     />
   );
 }
@@ -131,11 +154,10 @@ function App() {
         return prev;
       }
       const solver = makeSolver(prev);
-      const hint = solveIter(solver);
-      setHint(hint);
-      if (!hint) {
+      if (!solveIter(solver)) {
         return prev;
       }
+      setHint(undefined);
       const cells = solverToCells(solver, prev.cells);
       const next: Grid = { ...prev, cells };
       validateGrid(next);
@@ -157,8 +179,7 @@ function App() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: `40px repeat(${grid.size}, 60px) 40px`,
-            gap: "4px",
+            gridTemplateColumns: `40px repeat(${grid.size}, 72px) 40px`,
             alignItems: "center",
             justifyContent: "center",
           }}
@@ -180,6 +201,7 @@ function App() {
                   cell={cell}
                   gridSize={grid.size}
                   onSetCell={setCell}
+                  hint={hint}
                 />
               ))}
               <ClueDiv key={`clue-right-${r}`} clue={grid.clues.right[r]} />
@@ -212,9 +234,6 @@ function App() {
         <button onClick={stepSolver} disabled={grid.solved}>
           Step Solver
         </button>
-        <br />
-        <br />
-        <div className="font-mono">{hint ? JSON.stringify(hint) : ""}</div>
       </div>
     </>
   );
