@@ -150,7 +150,6 @@ function isDifficult(config: Config, difficulty: Difficulty): boolean {
     if (hint === undefined) {
       break;
     }
-    console.log(hint);
     if (hint.kind === "chain") {
       return true;
     }

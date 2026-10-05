@@ -1,11 +1,11 @@
 import { useState, type RefObject } from "react";
 import "./App.css";
 import React from "react";
-import type { Cell, Clue, Config, Grid, Hint } from "./types.ts";
+import type { Cell, Clue, Config, Difficulty, Grid, Hint } from "./types.ts";
 import { makeSolver, solveIter, solverToCells } from "./solver.ts";
 import { makeGrid, validateGrid } from "./grid.ts";
 import { randomPuzzle } from "./generator.ts";
-import { parseConfig } from "./config.ts";
+import { encodeConfig, parseConfig } from "./config.ts";
 
 type onSetCellFunc = (r: number, c: number, values: number[]) => any;
 
@@ -74,15 +74,24 @@ function ClueDiv({ clue }: { clue: Clue }) {
   );
 }
 
+function parseDifficulty(d: string | null): Difficulty | undefined {
+  if (d === "easy" || d === "hard" || d === "extreme") {
+    return d;
+  }
+}
+
 function App() {
   const config: RefObject<Config | null> = React.useRef(null);
   if (config.current === null) {
-    const params = new URLSearchParams(document.location.search);
+    const params = new URLSearchParams(window.location.search);
     const configParam = params.get("config");
     if (configParam) {
       config.current = parseConfig(configParam);
     } else {
-      config.current = randomPuzzle(6, "hard");
+      const difficulty = parseDifficulty(params.get("difficulty")) ?? "easy";
+      config.current = randomPuzzle(6, difficulty);
+      params.set("config", encodeConfig(config.current));
+      window.location.search = params.toString();
     }
   }
   const [grid, setGrid] = useState(makeGrid(config.current));

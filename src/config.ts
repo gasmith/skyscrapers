@@ -28,8 +28,11 @@ function parseCellConstraint(constraints: Constraint[], s: string) {
 export function parseConfig(s: string): Config {
   let size = 0;
   const constraints: Constraint[] = [];
-  const parts = s.split(";");
+  const parts = s.split("-");
   for (const part of parts) {
+    if (!part) {
+      continue;
+    }
     const value = part.slice(1);
     switch (part[0].toLowerCase()) {
       case "s":
@@ -61,4 +64,42 @@ export function parseConfig(s: string): Config {
     }
   }
   return { size, constraints };
+}
+
+export function encodeConfig(c: Config): string {
+  const parts = [`s${c.size}`];
+  const edgeConstraints: Record<Side, number[]> = {
+    top: new Array(c.size).fill(0),
+    bottom: new Array(c.size).fill(0),
+    left: new Array(c.size).fill(0),
+    right: new Array(c.size).fill(0),
+  };
+  const cellConstraints = new Array<{
+    row: number;
+    col: number;
+    value: number;
+  }>();
+  for (const constraint of c.constraints) {
+    switch (constraint.kind) {
+      case "edge":
+        const { side, index } = constraint;
+        edgeConstraints[side][index] = constraint.value;
+        break;
+      case "cell":
+        const { row, col, value } = constraint;
+        cellConstraints.push({ row, col, value });
+        break;
+    }
+  }
+  for (const [side, values] of Object.entries(edgeConstraints)) {
+    let s = `${side[0]}`;
+    for (const v of values) {
+      s += v === 0 ? "." : v;
+    }
+    parts.push(s);
+  }
+  for (const { row, col, value } of cellConstraints) {
+    parts.push(`c${row}${col}${value}`);
+  }
+  return parts.join("-");
 }
