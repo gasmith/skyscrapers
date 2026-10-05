@@ -1,5 +1,5 @@
 import permute from "./permute";
-import type { Cell, Grid, Hint, Pos } from "./types";
+import type { Cell, Grid, Hint, HintKind, Pos } from "./types";
 import { countVisible, popcount } from "./util";
 
 /** A permutation of values, and the visibility counts from each side. */
@@ -469,31 +469,45 @@ export function isSolved(solver: Solver): boolean {
 }
 
 /** One iteration of constraint propagation, returns true if progress made. */
-export function solveIter(solver: Solver): Hint | undefined {
-  let cells = propagateRowConstraints(solver);
-  if (cells.length > 0) {
-    const rows = [...new Set(cells.map((c) => c.row))];
-    return { kind: "row", rows };
+export function solveIter(
+  solver: Solver,
+  hintKinds: Set<HintKind> | undefined = undefined,
+): Hint | undefined {
+  if (hintKinds === undefined || hintKinds.has("row")) {
+    const cells = propagateRowConstraints(solver);
+    if (cells.length > 0) {
+      const rows = [...new Set(cells.map((c) => c.row))];
+      return { kind: "row", rows };
+    }
   }
-  cells = propagateColConstraints(solver);
-  if (cells.length > 0) {
-    const cols = [...new Set(cells.map((c) => c.col))];
-    return { kind: "col", cols };
+  if (hintKinds === undefined || hintKinds.has("col")) {
+    const cells = propagateColConstraints(solver);
+    if (cells.length > 0) {
+      const cols = [...new Set(cells.map((c) => c.col))];
+      return { kind: "col", cols };
+    }
   }
-  const fish = eliminateFish(solver);
-  if (fish) {
-    return { kind: "fish", ...fish };
+  if (hintKinds === undefined || hintKinds.has("fish")) {
+    const fish = eliminateFish(solver);
+    if (fish) {
+      return { kind: "fish", ...fish };
+    }
   }
-  const chain = eliminateByChaining(solver);
-  if (chain) {
-    return { kind: "chain", ...chain };
+  if (hintKinds === undefined || hintKinds.has("chain")) {
+    const chain = eliminateByChaining(solver);
+    if (chain) {
+      return { kind: "chain", ...chain };
+    }
   }
   return undefined;
 }
 
 /** Attempts to solve with constraint propagation, returns true if fully solved. */
-export function trySolve(solver: Solver): boolean {
-  while (solveIter(solver)) {}
+export function trySolve(
+  solver: Solver,
+  hintKinds: Set<Hint["kind"]>,
+): boolean {
+  while (solveIter(solver, hintKinds) !== undefined) {}
   return isSolved(solver);
 }
 

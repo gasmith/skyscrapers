@@ -69,7 +69,7 @@ export type Pos = {
   col: number;
 };
 
-/** A hint about where to look for the next constraint. */
+/** A solver hint about where to look for the next constraint. */
 export type Hint =
   | {
       kind: "row";
@@ -91,3 +91,5 @@ export type Hint =
       end: Pos;
       value: number;
     };
+export type HintKind = Hint["kind"];
+export type Difficulty = "easy" | "hard" | "extreme";

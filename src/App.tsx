@@ -52,14 +52,13 @@ function ClueDiv({ clue }: { clue: Clue }) {
 }
 
 function App() {
-  const config: RefObject<Config | null> = React.useRef(
-    parseConfig("s6;t.3.142;b.32..1;l..2.4;r.2.4;c532;c251"),
-  );
-  /*
   const config: RefObject<Config | null> = React.useRef(null);
-  */
-  if (config.current === null) {
-    config.current = randomPuzzle(6);
+  const params = new URLSearchParams(document.location.search);
+  const configParam = params.get("config");
+  if (configParam) {
+    config.current = parseConfig(configParam);
+  } else {
+    config.current = randomPuzzle(6, "easy");
   }
   const [grid, setGrid] = useState(makeGrid(config.current));
   const [hint, setHint] = useState<Hint | undefined>(undefined);

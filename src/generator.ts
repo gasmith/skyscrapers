@@ -1,7 +1,7 @@
 import { makeGrid } from "./grid";
 import permute from "./permute";
-import { makeSolver, solverToCells, trySolve } from "./solver";
-import type { Config, Constraint, Grid } from "./types";
+import { makeSolver, solveIter, solverToCells, trySolve } from "./solver";
+import type { Config, Constraint, Difficulty, Grid, HintKind } from "./types";
 import { countVisible } from "./util";
 
 function shuffle<T>(array: T[]) {
@@ -84,9 +84,13 @@ type Puzzle = {
   constraints: Constraint[];
 };
 
-function validateUnique(grid: Grid, rows: number[][]): boolean {
+function validateUnique(
+  grid: Grid,
+  rows: number[][],
+  hintKinds: Set<HintKind>,
+): boolean {
   const solver = makeSolver(grid);
-  if (!trySolve(solver)) {
+  if (!trySolve(solver, hintKinds)) {
     return false;
   }
   const cells = solverToCells(solver, grid.cells);
@@ -101,18 +105,22 @@ function validateUnique(grid: Grid, rows: number[][]): boolean {
   return true;
 }
 
-function generateUnique(size: number): Puzzle {
+function generateUnique(size: number, hintKinds: Set<HintKind>): Puzzle {
   while (true) {
     const rows = generateLatinSquare(size);
     const constraints = buildEdgeConstraints(rows);
     const grid = makeGrid({ size, constraints });
-    if (validateUnique(grid, rows)) {
+    if (validateUnique(grid, rows, hintKinds)) {
       return { rows, constraints };
     }
   }
 }
 
-function minimalize(rows: number[][], constraints: Constraint[]): Constraint[] {
+function minimalize(
+  rows: number[][],
+  constraints: Constraint[],
+  hintKinds: Set<HintKind>,
+): Constraint[] {
   const optional = Array.from(constraints);
   const required: Constraint[] = [];
   shuffle(optional);
@@ -124,16 +132,59 @@ function minimalize(rows: number[][], constraints: Constraint[]): Constraint[] {
       constraints: subset,
     });
     const solver = makeSolver(grid);
-    if (!trySolve(solver)) {
+    if (!trySolve(solver, hintKinds)) {
       required.push(candidate);
     }
   }
   return required;
 }
 
-export function randomPuzzle(size: number): Config {
-  console.log("generating random puzzle");
-  const { rows, constraints } = generateUnique(size);
-  const minimal = minimalize(rows, constraints);
-  return { size, constraints: minimal };
+function isDifficult(config: Config, difficulty: Difficulty): boolean {
+  if (difficulty === "easy") {
+    return true;
+  }
+  const grid = makeGrid(config);
+  const solver = makeSolver(grid);
+  while (true) {
+    const hint = solveIter(solver);
+    if (hint === undefined) {
+      break;
+    }
+    console.log(hint);
+    if (hint.kind === "chain") {
+      return true;
+    }
+    if (hint.kind === "fish" && difficulty === "hard") {
+      return true;
+    }
+  }
+  return false;
+}
+
+function getHintKinds(difficulty: Difficulty): Set<HintKind> {
+  const hintKinds: Set<HintKind> = new Set(["row", "col"]);
+  switch (difficulty) {
+    case "hard":
+      hintKinds.add("fish");
+      break;
+    case "extreme":
+      hintKinds.add("fish");
+      hintKinds.add("chain");
+      break;
+  }
+  return hintKinds;
+}
+
+export function randomPuzzle(size: number, difficulty: Difficulty): Config {
+  const hintKinds = getHintKinds(difficulty);
+  for (let i = 0; i < 20; ++i) {
+    console.log("generating random puzzle");
+    const { rows, constraints } = generateUnique(size, hintKinds);
+    const minimal = minimalize(rows, constraints, hintKinds);
+    const config = { size, constraints: minimal };
+    if (isDifficult(config, difficulty)) {
+      return config;
+    }
+  }
+  throw Error(`failed to generate ${difficulty} puzzle`);
 }
