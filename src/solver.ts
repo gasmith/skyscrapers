@@ -127,27 +127,36 @@ function propagateToCells(
   return cells;
 }
 
-/** Propagates cell constraints to row/col permutations. */
-function propagateFromCells(
-  solver: Solver,
-  cells: Pos[],
-  getPermutations: (row: number, col: number) => PermutationInfo[],
-  getValue: (p: PermutationInfo, row: number, col: number) => number,
-) {
-  for (const { row: r, col: c } of cells) {
-    const mask = solver.cellMasks[r][c];
-    const perms = getPermutations(r, c);
-    let i = 0;
-    while (i < perms.length) {
-      let perm = perms[i];
-      const value = getValue(perm, r, c);
-      const bit = 1 << (value - 1);
-      if ((bit & mask) === 0) {
-        perms.splice(i, 1);
-        continue;
+/** Propagates cell constraints to row and col permutations. */
+function propagateFromCells(solver: Solver, cells: Pos[]) {
+  // 1. Deduplicate affected rows and columns
+  const rows = new Set<number>();
+  const cols = new Set<number>();
+  for (const { row, col } of cells) {
+    rows.add(row);
+    cols.add(col);
+  }
+
+  // 2. Re-filter affected row permutations
+  for (const r of rows) {
+    solver.rows[r] = solver.rows[r].filter((perm) => {
+      for (let c = 0; c < solver.size; c++) {
+        const bit = 1 << (perm.values[c] - 1);
+        if ((solver.cellMasks[r][c] & bit) === 0) return false;
       }
-      i++;
-    }
+      return true;
+    });
+  }
+
+  // 3. Re-filter affected column permutations
+  for (const c of cols) {
+    solver.cols[c] = solver.cols[c].filter((perm) => {
+      for (let r = 0; r < solver.size; r++) {
+        const bit = 1 << (perm.values[r] - 1);
+        if ((solver.cellMasks[r][c] & bit) === 0) return false;
+      }
+      return true;
+    });
   }
 }
 
@@ -161,12 +170,7 @@ function propagateRowConstraints(solver: Solver): Pos[] {
     }
     return mask;
   });
-  propagateFromCells(
-    solver,
-    cells,
-    (_, c) => solver.cols[c],
-    (col, r) => col.values[r],
-  );
+  propagateFromCells(solver, cells);
   return cells;
 }
 
@@ -180,12 +184,7 @@ function propagateColConstraints(solver: Solver): Pos[] {
     }
     return mask;
   });
-  propagateFromCells(
-    solver,
-    cells,
-    (r) => solver.rows[r],
-    (row, _, c) => row.values[c],
-  );
+  propagateFromCells(solver, cells);
   return cells;
 }
 
@@ -302,6 +301,7 @@ function eliminateFish(
     // Row-to-Column evaluation for value 'v'
     // For K rows, if 'v' can only go in K columns, eliminate 'v' from those
     // columns in other rows.
+    const cells = new Array<Pos>();
     const rowResult = processGroup(
       solver.size,
       maxGroupSize,
@@ -318,6 +318,7 @@ function eliminateFish(
         for (let c = 0; c < solver.size; c++) {
           if ((newColMask & (1 << c)) === 0) {
             solver.cellMasks[r][c] &= ~valBit; // Remove value 'v' from cell (r, c)
+            cells.push({ row: r, col: c });
           }
         }
       },
@@ -326,6 +327,7 @@ function eliminateFish(
     if (rowResult.changed) {
       const rows = extractIndexes(solver.size, rowResult.subsetMask);
       const cols = extractIndexes(solver.size, rowResult.unionMask);
+      propagateFromCells(solver, cells);
       return {
         rows,
         cols,
@@ -335,6 +337,7 @@ function eliminateFish(
 
     // Column-to-Row evaluation for value 'v'
     // For K columns, if 'v' can only go in K rows, eliminate 'v' from those rows in other columns.
+    cells.length = 0;
     const colResult = processGroup(
       solver.size,
       maxGroupSize,
@@ -351,6 +354,7 @@ function eliminateFish(
         for (let r = 0; r < solver.size; r++) {
           if ((newRowMask & (1 << r)) === 0) {
             solver.cellMasks[r][c] &= ~valBit; // Remove value 'v' from cell (r, c)
+            cells.push({ row: r, col: c });
           }
         }
       },
@@ -359,6 +363,7 @@ function eliminateFish(
     if (colResult.changed) {
       const cols = extractIndexes(solver.size, colResult.subsetMask);
       const rows = extractIndexes(solver.size, colResult.unionMask);
+      propagateFromCells(solver, cells);
       return {
         rows,
         cols,
@@ -445,6 +450,7 @@ function eliminateByChaining(solver: Solver): Chain | undefined {
       for (let i = 0; i < 2; ++i) {
         const pos = bfs(r, c, bits[i ^ 0], bits[i ^ 1]);
         if (pos) {
+          propagateFromCells(solver, [pos]);
           return {
             start: { row: r, col: c },
             end: pos,
