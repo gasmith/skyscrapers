@@ -18,8 +18,10 @@ function hintAffectsCell(row: number, col: number, hint: Hint): boolean {
     case "fish":
       return hint.rows.indexOf(row) >= 0 && hint.cols.indexOf(col) >= 0;
     case "chain":
-      const pos = { row, col };
-      return hint.start === pos || hint.end === pos;
+      return (
+        (hint.start.row === row && hint.start.col === col) ||
+        (hint.end.row === row && hint.end.col === col)
+      );
   }
 }
 
@@ -121,9 +123,9 @@ function App() {
   function reset() {
     if (undoStack.length > 1) {
       const init = undoStack[0];
-      setUndoStack([init]);
-      setRedoStack([]);
       validateGrid(init);
+      setUndoStack([...undoStack, init]);
+      setRedoStack([]);
       setGrid(init);
       setHint(undefined);
     }
