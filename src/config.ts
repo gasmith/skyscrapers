@@ -68,11 +68,13 @@ export function parseConfig(s: string): Config {
 
 export function encodeConfig(c: Config): string {
   const parts = [`s${c.size}`];
+  const zeroes: Array<number> = Array.from({ length: c.size });
+  zeroes.fill(0);
   const edgeConstraints: Record<Side, number[]> = {
-    top: new Array(c.size).fill(0),
-    bottom: new Array(c.size).fill(0),
-    left: new Array(c.size).fill(0),
-    right: new Array(c.size).fill(0),
+    top: [...zeroes],
+    bottom: [...zeroes],
+    left: [...zeroes],
+    right: [...zeroes],
   };
   const cellConstraints = new Array<{
     row: number;
