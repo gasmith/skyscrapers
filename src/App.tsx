@@ -3,7 +3,12 @@ import "./App.css";
 import React from "react";
 import type { Cell, Clue, Config, Difficulty, Grid, Hint } from "./types.ts";
 import { makeSolver, solveIter, solverToCells } from "./solver.ts";
-import { makeGrid, validateGrid } from "./grid.ts";
+import {
+  checkAgainstSolution,
+  cloneGrid,
+  makeGrid,
+  validateGrid,
+} from "./grid.ts";
 import { randomPuzzle } from "./generator.ts";
 import { encodeConfig, parseConfig } from "./config.ts";
 
@@ -106,12 +111,8 @@ function App() {
       if (JSON.stringify(prev.cells[r][c].value) === JSON.stringify(value)) {
         return prev;
       }
-      const cells = prev.cells.map((row, rr) =>
-        row.map((cell, cc) =>
-          rr === r && cc === c ? { ...cell, value } : cell,
-        ),
-      );
-      const next: Grid = { ...prev, cells };
+      const next = cloneGrid(prev);
+      next.cells[r][c].value = value;
       validateGrid(next);
       setUndoStack([...undoStack, next]);
       setRedoStack([]);
@@ -154,9 +155,27 @@ function App() {
     }
   }
 
-  function getHint() {
-    const solver = makeSolver(grid);
-    setHint(solveIter(solver));
+  function check() {
+    if (undoStack.length > 1) {
+      const init = undoStack[0];
+      const solver = makeSolver(init);
+      while (solveIter(solver) !== undefined) {}
+      const solution = solverToCells(solver, init.cells);
+      setGrid((prev) => {
+        const next = cloneGrid(prev);
+        checkAgainstSolution(next, solution);
+        return next;
+      });
+    }
+  }
+
+  function toggleHint() {
+    setHint((prev) => {
+      if (prev === undefined) {
+        const solver = makeSolver(grid);
+        return solveIter(solver);
+      }
+    });
   }
 
   function stepSolver() {
@@ -238,8 +257,12 @@ function App() {
           Redo
         </button>
         &nbsp;
-        <button onClick={getHint} disabled={grid.solved}>
-          Get Hint
+        <button onClick={check} disabled={undoStack.length < 1 || grid.solved}>
+          Check
+        </button>
+        &nbsp;
+        <button onClick={toggleHint} disabled={grid.solved}>
+          Hint
         </button>
         &nbsp;
         <button onClick={stepSolver} disabled={grid.solved}>

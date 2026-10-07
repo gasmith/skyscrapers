@@ -43,6 +43,21 @@ export function makeGrid(config: Config): Grid {
   };
 }
 
+/** Clones a grid. */
+export function cloneGrid(grid: Grid) {
+  return {
+    ...grid,
+    cells: grid.cells.map((row) => row.map((cell) => ({ ...cell }))),
+    clues: {
+      ...grid.clues,
+      top: grid.clues.top.map((clue) => ({ ...clue })),
+      bottom: grid.clues.bottom.map((clue) => ({ ...clue })),
+      left: grid.clues.left.map((clue) => ({ ...clue })),
+      right: grid.clues.right.map((clue) => ({ ...clue })),
+    },
+  };
+}
+
 /** Validates a clue, or marks it with an error. */
 function validateClue(clue: Clue, line: number[]) {
   if (clue.count === null) {
@@ -59,10 +74,7 @@ function validateClue(clue: Clue, line: number[]) {
   clue.error = visible != clue.count;
 }
 
-/** Validates the grid, marking cells and clues with errors. */
-export function validateGrid(grid: Grid) {
-  // Clear previous error states.
-  grid.solved = true;
+export function clearErrors(grid: Grid) {
   for (let col = 0; col < grid.size; col++) {
     grid.clues.top[col].error = false;
     grid.clues.bottom[col].error = false;
@@ -74,6 +86,12 @@ export function validateGrid(grid: Grid) {
       grid.cells[row][col].error = false;
     }
   }
+}
+
+/** Validates the grid, marking cells and clues with errors. */
+export function validateGrid(grid: Grid) {
+  clearErrors(grid);
+  grid.solved = true;
 
   for (let row = 0; row < grid.size; row++) {
     const line: number[] = new Array();
@@ -138,4 +156,21 @@ export function validateGrid(grid: Grid) {
       grid.solved = false;
     }
   }
+}
+
+export function checkAgainstSolution(grid: Grid, solution: Cell[][]): boolean {
+  let ok = true;
+  clearErrors(grid);
+  for (let col = 0; col < grid.size; col++) {
+    for (let row = 0; row < grid.size; row++) {
+      const value = solution[row][col].value[0]!;
+      const cell = grid.cells[row][col];
+      if (cell.value !== undefined && !cell.value.includes(value)) {
+        console.log(`ng ${row} ${col}`);
+        cell.error = true;
+        ok = false;
+      }
+    }
+  }
+  return ok;
 }
