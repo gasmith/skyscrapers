@@ -1,13 +1,23 @@
 import { useState, type RefObject } from "react";
 import "./App.css";
 import React from "react";
-import type { Cell, Clue, Config, Difficulty, Grid, Hint } from "./types.ts";
+import type {
+  Cell,
+  Clue,
+  Config,
+  Difficulty,
+  Grid,
+  Hint,
+  Side,
+  ValidationResult,
+} from "./types.ts";
 import { makeSolver, solveIter, solverToCells } from "./solver.ts";
 import {
-  checkAgainstSolution,
+  validateAgainstSolution,
   cloneGrid,
   makeGrid,
   validateGrid,
+  errorToKey,
 } from "./grid.ts";
 import { randomPuzzle } from "./generator.ts";
 import { encodeConfig, parseConfig } from "./config.ts";
@@ -36,25 +46,28 @@ type CellInputParams = {
   cell: Cell;
   gridSize: number;
   onSetCell: onSetCellFunc;
+  valid: ValidationResult | null;
   hint: Hint | undefined;
 };
 function CellInput(params: CellInputParams) {
-  const { row, col, cell, gridSize, onSetCell, hint } = params;
-  const isHinted = hint ? hintAffectsCell(row, col, hint) : false;
+  const { row, col, cell, gridSize, onSetCell, valid, hint } = params;
+  const errorKey = errorToKey({ kind: "cell", row, col });
+  const hasError = valid?.errorKeys.has(errorKey) ?? false;
+  const hasHint = hint ? hintAffectsCell(row, col, hint) : false;
   return (
     <input
       style={{
         textAlign: "center",
         fontWeight: cell.value.length == 1 ? "bold" : "normal",
         fontSize: cell.value.length == 1 ? "24px" : "inherit",
-        color: cell.error ? "red" : "",
+        color: hasError ? "red" : "",
         width: "60px",
         height: "60px",
         margin: "4px",
         borderStyle: "solid",
         borderWidth: 2,
         borderRadius: 4,
-        borderColor: isHinted ? "#ffff00" : "#444444",
+        borderColor: hasHint ? "#ffff00" : "#444444",
       }}
       key={`${row}-${col}`}
       type="text"
@@ -73,9 +86,17 @@ function CellInput(params: CellInputParams) {
   );
 }
 
-function ClueDiv({ clue }: { clue: Clue }) {
+function ClueDiv(params: {
+  clue: Clue;
+  side: Side;
+  index: number;
+  valid: ValidationResult | null;
+}) {
+  const { clue, side, index, valid } = params;
+  const errorKey = errorToKey({ kind: "clue", side, index });
+  const hasError = valid?.errorKeys.has(errorKey) ?? false;
   return (
-    <div className="text-center" style={{ color: clue.error ? "red" : "" }}>
+    <div className="text-center" style={{ color: hasError ? "red" : "" }}>
       {clue.count || ""}
     </div>
   );
@@ -102,6 +123,7 @@ function App() {
     }
   }
   const [grid, setGrid] = useState(makeGrid(config.current));
+  const [valid, setValid] = useState<ValidationResult | null>(null);
   const [hint, setHint] = useState<Hint | undefined>(undefined);
   const [undoStack, setUndoStack] = useState<Grid[]>([grid]);
   const [redoStack, setRedoStack] = useState<Grid[]>([]);
@@ -113,9 +135,9 @@ function App() {
       }
       const next = cloneGrid(prev);
       next.cells[r][c].value = value;
-      validateGrid(next);
       setUndoStack([...undoStack, next]);
       setRedoStack([]);
+      setValid(validateGrid(next));
       setHint(undefined);
       return next;
     });
@@ -124,10 +146,10 @@ function App() {
   function reset() {
     if (undoStack.length > 1) {
       const init = undoStack[0];
-      validateGrid(init);
       setUndoStack([...undoStack, init]);
       setRedoStack([]);
       setGrid(init);
+      setValid(null);
       setHint(undefined);
     }
   }
@@ -138,8 +160,8 @@ function App() {
       const desired = undoStack[undoStack.length - 2];
       setUndoStack(undoStack.slice(0, undoStack.length - 1));
       setRedoStack([...redoStack, last]);
-      validateGrid(desired);
       setGrid(desired);
+      setValid(validateGrid(desired));
       setHint(undefined);
     }
   }
@@ -151,6 +173,7 @@ function App() {
       setRedoStack(redoStack.slice(0, redoStack.length - 1));
       validateGrid(last);
       setGrid(last);
+      setValid(validateGrid(last));
       setHint(undefined);
     }
   }
@@ -161,11 +184,7 @@ function App() {
       const solver = makeSolver(init);
       while (solveIter(solver) !== undefined) {}
       const solution = solverToCells(solver, init.cells);
-      setGrid((prev) => {
-        const next = cloneGrid(prev);
-        checkAgainstSolution(next, solution);
-        return next;
-      });
+      setValid(validateAgainstSolution(grid, solution));
     }
   }
 
@@ -180,19 +199,19 @@ function App() {
 
   function stepSolver() {
     setGrid((prev) => {
-      if (prev.solved) {
+      if (valid?.solved) {
         return prev;
       }
       const solver = makeSolver(prev);
       if (!solveIter(solver)) {
         return prev;
       }
-      setHint(undefined);
       const cells = solverToCells(solver, prev.cells);
       const next: Grid = { ...prev, cells };
-      validateGrid(next);
       setUndoStack([...undoStack, next]);
       setRedoStack([]);
+      setValid(validateGrid(next));
+      setHint(undefined);
       return next;
     });
   }
@@ -201,9 +220,9 @@ function App() {
     <>
       <div className="p-6 font-sans">
         <h1 className="text-2xl font-bold mb-4">
-          {grid.solved ? "🎉 " : ""}
+          {valid?.solved ? "🎉 " : ""}
           &nbsp; Skyscrapers &nbsp;
-          {grid.solved ? " 🎉" : ""}
+          {valid?.solved ? " 🎉" : ""}
         </h1>
         <br />
         <div
@@ -216,13 +235,25 @@ function App() {
         >
           <div />
           {grid.clues.top.map((clue, c) => (
-            <ClueDiv key={`clue-top-${c}`} clue={clue} />
+            <ClueDiv
+              key={`clue-top-${c}`}
+              clue={clue}
+              side="top"
+              index={c}
+              valid={valid}
+            />
           ))}
           <div />
 
           {grid.cells.map((row, r) => (
             <React.Fragment key={r}>
-              <ClueDiv key={`clue-left-${r}`} clue={grid.clues.left[r]} />
+              <ClueDiv
+                key={`clue-left-${r}`}
+                clue={grid.clues.left[r]}
+                side="left"
+                index={r}
+                valid={valid}
+              />
               {row.map((cell, c) => (
                 <CellInput
                   key={`cell-${r}-${c}`}
@@ -231,16 +262,29 @@ function App() {
                   cell={cell}
                   gridSize={grid.size}
                   onSetCell={setCell}
+                  valid={valid}
                   hint={hint}
                 />
               ))}
-              <ClueDiv key={`clue-right-${r}`} clue={grid.clues.right[r]} />
+              <ClueDiv
+                key={`clue-right-${r}`}
+                clue={grid.clues.right[r]}
+                side="right"
+                index={r}
+                valid={valid}
+              />
             </React.Fragment>
           ))}
 
           <div />
           {grid.clues.bottom.map((clue, c) => (
-            <ClueDiv key={`clue-bottom-${c}`} clue={clue} />
+            <ClueDiv
+              key={`clue-bottom-${c}`}
+              clue={clue}
+              side="bottom"
+              index={c}
+              valid={valid}
+            />
           ))}
           <div />
         </div>
@@ -257,15 +301,18 @@ function App() {
           Redo
         </button>
         &nbsp;
-        <button onClick={check} disabled={undoStack.length < 1 || grid.solved}>
+        <button
+          onClick={check}
+          disabled={undoStack.length < 1 || valid?.solved}
+        >
           Check
         </button>
         &nbsp;
-        <button onClick={toggleHint} disabled={grid.solved}>
+        <button onClick={toggleHint} disabled={valid?.solved}>
           Hint
         </button>
         &nbsp;
-        <button onClick={stepSolver} disabled={grid.solved}>
+        <button onClick={stepSolver} disabled={valid?.solved}>
           Step Solver
         </button>
       </div>

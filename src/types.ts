@@ -5,7 +5,6 @@
 export type Cell = {
   fixed: boolean;
   value: number[];
-  error: boolean;
 };
 
 /**
@@ -15,7 +14,6 @@ export type Cell = {
  */
 export type Clue = {
   count: number | null;
-  error: boolean;
 };
 
 /**
@@ -37,7 +35,6 @@ export type Grid = {
   size: number;
   clues: Clues;
   cells: Cell[][];
-  solved: boolean;
 };
 
 /** A side of the puzzle. */
@@ -93,3 +90,21 @@ export type Hint =
     };
 export type HintKind = Hint["kind"];
 export type Difficulty = "easy" | "hard" | "extreme";
+
+/** A validation error. */
+export type ValidationError =
+  | {
+      kind: "cell";
+      row: number;
+      col: number;
+    }
+  | {
+      kind: "clue";
+      side: Side;
+      index: number;
+    };
+
+export type ValidationResult = {
+  solved: boolean;
+  errorKeys: Set<string>;
+};

@@ -1,4 +1,11 @@
-import type { Cell, Clue, Config, Grid } from "./types";
+import type {
+  Cell,
+  Clue,
+  Config,
+  Grid,
+  ValidationError,
+  ValidationResult,
+} from "./types";
 
 /** Constructs a grid from the provided config. */
 export function makeGrid(config: Config): Grid {
@@ -39,7 +46,6 @@ export function makeGrid(config: Config): Grid {
     size: config.size,
     clues,
     cells,
-    solved: false,
   };
 }
 
@@ -58,10 +64,10 @@ export function cloneGrid(grid: Grid) {
   };
 }
 
-/** Validates a clue, or marks it with an error. */
-function validateClue(clue: Clue, line: number[]) {
+/** Returns true if a clue is violated. */
+function clueIsViolated(clue: Clue, line: number[]): boolean {
   if (clue.count === null) {
-    return;
+    return false;
   }
   let max = 0;
   let visible = 0;
@@ -71,27 +77,27 @@ function validateClue(clue: Clue, line: number[]) {
       max = value;
     }
   }
-  clue.error = visible != clue.count;
+  return visible != clue.count;
 }
 
-export function clearErrors(grid: Grid) {
-  for (let col = 0; col < grid.size; col++) {
-    grid.clues.top[col].error = false;
-    grid.clues.bottom[col].error = false;
-  }
-  for (let row = 0; row < grid.size; row++) {
-    grid.clues.left[row].error = false;
-    grid.clues.right[row].error = false;
-    for (let col = 0; col < grid.size; col++) {
-      grid.cells[row][col].error = false;
-    }
+export function errorToKey(e: ValidationError): string {
+  switch (e.kind) {
+    case "cell":
+      return `${e.kind}-${e.row}-${e.col}`;
+    case "clue":
+      return `${e.kind}-${e.side}-${e.index}`;
   }
 }
 
-/** Validates the grid, marking cells and clues with errors. */
-export function validateGrid(grid: Grid) {
-  clearErrors(grid);
-  grid.solved = true;
+/**
+ * Validates that a partially-solved grid is consistent with all constraints,
+ * marking cells and clues with errors.
+ */
+export function validateGrid(grid: Grid): ValidationResult {
+  const result: ValidationResult = {
+    solved: true,
+    errorKeys: new Set(),
+  };
 
   for (let row = 0; row < grid.size; row++) {
     const line: number[] = new Array();
@@ -101,7 +107,7 @@ export function validateGrid(grid: Grid) {
       const cell = grid.cells[row][col];
       if (cell.value.length != 1) {
         complete = false;
-        grid.solved = false;
+        result.solved = false;
         continue;
       }
       const value = cell.value[0];
@@ -111,17 +117,24 @@ export function validateGrid(grid: Grid) {
         seen.set(value, col);
         continue;
       }
-      cell.error = true;
-      grid.cells[row][prevCol].error = true;
-      grid.solved = false;
+      result.errorKeys.add(errorToKey({ kind: "cell", row, col }));
+      result.errorKeys.add(errorToKey({ kind: "cell", row, col: prevCol }));
+      result.solved = false;
     }
     if (complete) {
-      validateClue(grid.clues.left[row], line);
+      if (clueIsViolated(grid.clues.left[row], line)) {
+        result.errorKeys.add(
+          errorToKey({ kind: "clue", side: "left", index: row }),
+        );
+        result.solved = false;
+      }
       line.reverse();
-      validateClue(grid.clues.right[row], line);
-    }
-    if (grid.clues.left[row].error || grid.clues.right[row].error) {
-      grid.solved = false;
+      if (clueIsViolated(grid.clues.right[row], line)) {
+        result.errorKeys.add(
+          errorToKey({ kind: "clue", side: "right", index: row }),
+        );
+        result.solved = false;
+      }
     }
   }
 
@@ -133,7 +146,7 @@ export function validateGrid(grid: Grid) {
       const cell = grid.cells[row][col];
       if (cell.value.length != 1) {
         complete = false;
-        grid.solved = false;
+        result.solved = false;
         continue;
       }
       const value = cell.value[0];
@@ -143,34 +156,52 @@ export function validateGrid(grid: Grid) {
         seen.set(value, row);
         continue;
       }
-      cell.error = true;
-      grid.cells[prevRow][col].error = true;
-      grid.solved = false;
+      result.errorKeys.add(errorToKey({ kind: "cell", row, col }));
+      result.errorKeys.add(errorToKey({ kind: "cell", row: prevRow, col }));
+      result.solved = false;
     }
     if (complete) {
-      validateClue(grid.clues.top[col], line);
+      if (clueIsViolated(grid.clues.top[col], line)) {
+        result.errorKeys.add(
+          errorToKey({ kind: "clue", side: "top", index: col }),
+        );
+        result.solved = false;
+      }
       line.reverse();
-      validateClue(grid.clues.bottom[col], line);
-    }
-    if (grid.clues.top[col].error || grid.clues.bottom[col].error) {
-      grid.solved = false;
+      if (clueIsViolated(grid.clues.bottom[col], line)) {
+        result.errorKeys.add(
+          errorToKey({ kind: "clue", side: "bottom", index: col }),
+        );
+        result.solved = false;
+      }
     }
   }
+
+  return result;
 }
 
-export function checkAgainstSolution(grid: Grid, solution: Cell[][]): boolean {
-  let ok = true;
-  clearErrors(grid);
+/**
+ * Validates that a partially-solved grid does not contradict the solution.
+ */
+export function validateAgainstSolution(
+  grid: Grid,
+  solution: Cell[][],
+): ValidationResult {
+  const result: ValidationResult = {
+    solved: true,
+    errorKeys: new Set(),
+  };
   for (let col = 0; col < grid.size; col++) {
     for (let row = 0; row < grid.size; row++) {
       const value = solution[row][col].value[0]!;
       const cell = grid.cells[row][col];
-      if (cell.value !== undefined && !cell.value.includes(value)) {
-        console.log(`ng ${row} ${col}`);
-        cell.error = true;
-        ok = false;
+      if (!cell.value.includes(value)) {
+        if (cell.value.length > 0) {
+          result.errorKeys.add(errorToKey({ kind: "cell", row, col }));
+        }
+        result.solved = false;
       }
     }
   }
-  return ok;
+  return result;
 }
