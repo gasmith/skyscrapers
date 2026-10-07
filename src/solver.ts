@@ -462,7 +462,7 @@ function eliminateByChaining(solver: Solver): Chain | undefined {
   }
 }
 
-export function isSolved(solver: Solver): boolean {
+function isSolved(solver: Solver): boolean {
   for (let r = 0; r < solver.size; ++r) {
     for (let c = 0; c < solver.size; ++c) {
       const mask = solver.cellMasks[r][c];

@@ -19,7 +19,7 @@ export type Clue = {
 /**
  * A full set of clues, for each border.
  */
-export type Clues = {
+type Clues = {
   top: Clue[];
   bottom: Clue[];
   left: Clue[];
