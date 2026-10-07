@@ -98,7 +98,7 @@ function App() {
       const difficulty = parseDifficulty(params.get("difficulty")) ?? "easy";
       config.current = randomPuzzle(6, difficulty);
       params.set("config", encodeConfig(config.current));
-      window.location.search = params.toString();
+      window.history.replaceState(null, "", `?${params.toString()}`);
     }
   }
   const [grid, setGrid] = useState(makeGrid(config.current));
