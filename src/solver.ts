@@ -380,14 +380,10 @@ type Chain = {
 };
 
 /**
- * Looks for chaining paths of two-valued cells, where:
- *
- * - Eliminating the value N on one end of the path forces the value N on the
- *   other end.
- *
- * - Both ends are on the same row/column X.
- *
- * Any other cell along X cannot be value N.
+ * Looks for chaining paths of two-valued cells, where eliminating the value N
+ * on one end of the path (r, c) forces the value N on the other end (rr, cc).
+ * Any cell that shares a row or column with both ends of the chain cannot have
+ * value N.
  */
 function eliminateByChaining(solver: Solver): Chain | undefined {
   function bfs(r: number, c: number, v1: number, v2: number): Pos | undefined {
@@ -426,7 +422,8 @@ function eliminateByChaining(solver: Solver): Chain | undefined {
         // If there's exactly one other possible option, it is forced.
         if (values.length === 2) {
           bfsQueue.push([rn, cn]);
-          forced[rn][cn] = idx === 0 ? values[1] : values[0];
+          const value = idx === 0 ? values[1] : values[0];
+          forced[rn][cn] = value;
         }
         // If we've just forced ruledOut for (rr, cc), and (rn, cn) is on the
         // same row or column as the original cell, then (rn, cn) cannot have
