@@ -188,7 +188,7 @@ export function validateAgainstSolution(
   solution: Cell[][],
 ): ValidationResult {
   const result: ValidationResult = {
-    solved: true,
+    solved: false,
     errorKeys: new Set(),
   };
   for (let col = 0; col < grid.size; col++) {
@@ -199,7 +199,6 @@ export function validateAgainstSolution(
         if (cell.value.length > 0) {
           result.errorKeys.add(errorToKey({ kind: "cell", row, col }));
         }
-        result.solved = false;
       }
     }
   }
