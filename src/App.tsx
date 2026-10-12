@@ -74,13 +74,21 @@ function CellInput(params: CellInputParams) {
       value={cell.value.join("")}
       disabled={cell.fixed}
       onChange={(e) => {
-        const values = e.target.value
+        const rawValues = e.target.value
           .split("")
           .map(Number)
           .filter((v) => !Number.isNaN(v) && v > 0 && v <= gridSize);
-        const unique = [...new Set(values)];
-        unique.sort();
-        onSetCell(row, col, unique);
+        const unique = new Set<number>();
+        for (const v of rawValues) {
+          if (unique.has(v)) {
+            unique.delete(v);
+          } else {
+            unique.add(v);
+          }
+        }
+        const values = [...unique];
+        values.sort();
+        onSetCell(row, col, values);
       }}
     />
   );
