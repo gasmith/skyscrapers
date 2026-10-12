@@ -1,7 +1,7 @@
 import { makeGrid } from "./grid";
 import permute from "./permute";
-import { makeSolver, solveIter, solverToCells, trySolve } from "./solver";
-import type { Config, Constraint, Difficulty, Grid, HintKind } from "./types";
+import { makeSolver, solveIter, trySolve } from "./solver";
+import type { Config, Constraint, Difficulty, HintKind } from "./types";
 import { countVisible } from "./util";
 
 function shuffle<T>(array: T[]) {
@@ -79,51 +79,26 @@ function buildEdgeConstraints(rows: number[][]): Constraint[] {
   return constraints;
 }
 
-type Puzzle = {
-  rows: number[][];
-  constraints: Constraint[];
-};
-
-function validateUnique(
-  grid: Grid,
-  rows: number[][],
-  hintKinds: Set<HintKind>,
-): boolean {
-  const solver = makeSolver(grid);
-  if (!trySolve(solver, hintKinds)) {
-    return false;
-  }
-  const cells = solverToCells(solver, grid.cells);
-  for (let r = 0; r < grid.size; ++r) {
-    for (let c = 0; c < grid.size; ++c) {
-      const cell = cells[r][c];
-      if (cell.value.length !== 1 || cell.value[0] !== rows[r][c]) {
-        return false;
-      }
+function buildCellConstraints(rows: number[][]): Constraint[] {
+  const constraints: Constraint[] = [];
+  for (const [r, row] of rows.entries()) {
+    for (const [c, v] of row.entries()) {
+      constraints.push({ kind: "cell", row: r, col: c, value: v });
     }
   }
-  return true;
+  return constraints;
 }
 
-function generateUnique(size: number, hintKinds: Set<HintKind>): Puzzle {
-  while (true) {
-    const rows = generateLatinSquare(size);
-    const constraints = buildEdgeConstraints(rows);
-    const grid = makeGrid({ size, constraints });
-    if (validateUnique(grid, rows, hintKinds)) {
-      return { rows, constraints };
-    }
-  }
-}
-
-function minimalize(
+function minimalizeConstraints(
   rows: number[][],
-  constraints: Constraint[],
   hintKinds: Set<HintKind>,
 ): Constraint[] {
-  const optional = Array.from(constraints);
+  const edgeConstraints = buildEdgeConstraints(rows);
+  const cellConstraints = buildCellConstraints(rows);
+  shuffle(edgeConstraints);
+  shuffle(cellConstraints);
+  const optional = [...edgeConstraints, ...cellConstraints];
   const required: Constraint[] = [];
-  shuffle(optional);
   while (optional.length > 0) {
     const candidate = optional.pop()!;
     const subset = [...optional, ...required];
@@ -176,11 +151,11 @@ function getHintKinds(difficulty: Difficulty): Set<HintKind> {
 
 export function randomPuzzle(size: number, difficulty: Difficulty): Config {
   const hintKinds = getHintKinds(difficulty);
-  for (let i = 0; i < 20; ++i) {
+  for (let i = 0; i < 50; ++i) {
     console.log("generating random puzzle");
-    const { rows, constraints } = generateUnique(size, hintKinds);
-    const minimal = minimalize(rows, constraints, hintKinds);
-    const config = { size, constraints: minimal };
+    const rows = generateLatinSquare(size);
+    const constraints = minimalizeConstraints(rows, hintKinds);
+    const config = { size, constraints };
     if (isDifficult(config, difficulty)) {
       return config;
     }
