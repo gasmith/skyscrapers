@@ -3,8 +3,9 @@
  */
 export function popcount(n: number): number {
   let count = 0;
-  while (n !== 0) {
-    n &= n - 1;
+  let nn = n;
+  while (nn !== 0) {
+    nn &= nn - 1;
     count++;
   }
   return count;

@@ -4,10 +4,10 @@ import { makeSolver, solveIter, trySolve } from "./solver";
 import type { Config, Constraint, Difficulty, HintKind } from "./types";
 import { countVisible } from "./util";
 
-function shuffle<T>(array: T[]) {
+function shuffle(array: unknown[]) {
   let idx = array.length;
-  while (idx != 0) {
-    let swapIdx = Math.floor(Math.random() * idx);
+  while (idx !== 0) {
+    const swapIdx = Math.floor(Math.random() * idx);
     idx--;
     [array[idx], array[swapIdx]] = [array[swapIdx], array[idx]];
   }
@@ -15,6 +15,7 @@ function shuffle<T>(array: T[]) {
 
 function isRowCompatible(cells: number[][], row: number[]): boolean {
   for (let c = 0; c < row.length; ++c) {
+    // oxlint-disable-next-line typescript/prefer-for-of
     for (let r = 0; r < cells.length; ++r) {
       if (row[c] === cells[r][c]) {
         return false;
@@ -41,7 +42,7 @@ function generateLatinSquare(size: number): number[][] {
 }
 
 function buildEdgeConstraints(rows: number[][]): Constraint[] {
-  const constraints: Constraint[] = new Array();
+  const constraints: Constraint[] = [];
   const cols = Array.from({ length: rows.length }, () =>
     Array.from({ length: rows.length }, () => 0),
   );
@@ -49,32 +50,36 @@ function buildEdgeConstraints(rows: number[][]): Constraint[] {
     for (const [c, v] of row.entries()) {
       cols[c][r] = v;
     }
-    constraints.push({
-      kind: "edge",
-      side: "left",
-      index: r,
-      value: countVisible(row),
-    });
-    constraints.push({
-      kind: "edge",
-      side: "right",
-      index: r,
-      value: countVisible(row.toReversed()),
-    });
+    constraints.push(
+      {
+        kind: "edge",
+        side: "left",
+        index: r,
+        value: countVisible(row),
+      },
+      {
+        kind: "edge",
+        side: "right",
+        index: r,
+        value: countVisible(row.toReversed()),
+      },
+    );
   }
   for (const [c, col] of cols.entries()) {
-    constraints.push({
-      kind: "edge",
-      side: "top",
-      index: c,
-      value: countVisible(col),
-    });
-    constraints.push({
-      kind: "edge",
-      side: "bottom",
-      index: c,
-      value: countVisible(col.toReversed()),
-    });
+    constraints.push(
+      {
+        kind: "edge",
+        side: "top",
+        index: c,
+        value: countVisible(col),
+      },
+      {
+        kind: "edge",
+        side: "bottom",
+        index: c,
+        value: countVisible(col.toReversed()),
+      },
+    );
   }
   return constraints;
 }
@@ -89,10 +94,7 @@ function buildCellConstraints(rows: number[][]): Constraint[] {
   return constraints;
 }
 
-function minimalizeConstraints(
-  rows: number[][],
-  hintKinds: Set<HintKind>,
-): Constraint[] {
+function minimalizeConstraints(rows: number[][], hintKinds: Set<HintKind>): Constraint[] {
   const edgeConstraints = buildEdgeConstraints(rows);
   const cellConstraints = buildCellConstraints(rows);
   shuffle(edgeConstraints);
@@ -136,8 +138,10 @@ function isDifficult(config: Config, difficulty: Difficulty): boolean {
 }
 
 function getHintKinds(difficulty: Difficulty): Set<HintKind> {
-  const hintKinds: Set<HintKind> = new Set(["row", "col"]);
+  const hintKinds = new Set<HintKind>(["row", "col"]);
   switch (difficulty) {
+    case "easy":
+      break;
     case "hard":
       hintKinds.add("fish");
       break;
@@ -152,7 +156,6 @@ function getHintKinds(difficulty: Difficulty): Set<HintKind> {
 export function randomPuzzle(size: number, difficulty: Difficulty): Config {
   const hintKinds = getHintKinds(difficulty);
   for (let i = 0; i < 50; ++i) {
-    console.log("generating random puzzle");
     const rows = generateLatinSquare(size);
     const constraints = minimalizeConstraints(rows, hintKinds);
     const config = { size, constraints };
@@ -160,5 +163,5 @@ export function randomPuzzle(size: number, difficulty: Difficulty): Config {
       return config;
     }
   }
-  throw Error(`failed to generate ${difficulty} puzzle`);
+  throw new Error(`failed to generate ${difficulty} puzzle`);
 }

@@ -1,6 +1,7 @@
-import { useState, type RefObject } from "react";
+import React, { useState } from "react";
+import type { ReactElement, RefObject } from "react";
+// oxlint-disable-next-line import/no-unassigned-import
 import "./App.css";
-import React from "react";
 import type {
   Cell,
   Clue,
@@ -12,13 +13,7 @@ import type {
   ValidationResult,
 } from "./types.ts";
 import { makeSolver, solveIter, solverToCells } from "./solver.ts";
-import {
-  validateAgainstSolution,
-  cloneGrid,
-  makeGrid,
-  validateGrid,
-  errorToKey,
-} from "./grid.ts";
+import { validateAgainstSolution, cloneGrid, makeGrid, validateGrid, errorToKey } from "./grid.ts";
 import { randomPuzzle } from "./generator.ts";
 import { encodeConfig, parseConfig } from "./config.ts";
 
@@ -27,11 +22,11 @@ type onSetCellFunc = (r: number, c: number, values: number[]) => any;
 function hintAffectsCell(row: number, col: number, hint: Hint): boolean {
   switch (hint.kind) {
     case "row":
-      return hint.rows.indexOf(row) >= 0;
+      return hint.rows.includes(row);
     case "col":
-      return hint.cols.indexOf(col) >= 0;
+      return hint.cols.includes(col);
     case "fish":
-      return hint.rows.indexOf(row) >= 0 && hint.cols.indexOf(col) >= 0;
+      return hint.rows.includes(row) && hint.cols.includes(col);
     case "chain":
       return (
         (hint.start.row === row && hint.start.col === col) ||
@@ -46,8 +41,8 @@ type CellInputParams = {
   cell: Cell;
   gridSize: number;
   onSetCell: onSetCellFunc;
-  valid: ValidationResult | null;
-  hint: Hint | undefined;
+  valid?: ValidationResult;
+  hint?: Hint;
 };
 function CellInput(params: CellInputParams) {
   const { row, col, cell, gridSize, onSetCell, valid, hint } = params;
@@ -58,8 +53,8 @@ function CellInput(params: CellInputParams) {
     <input
       style={{
         textAlign: "center",
-        fontWeight: cell.value.length == 1 ? "bold" : "normal",
-        fontSize: cell.value.length == 1 ? "24px" : "inherit",
+        fontWeight: cell.value.length === 1 ? "bold" : "normal",
+        fontSize: cell.value.length === 1 ? "24px" : "inherit",
         color: hasError ? "red" : "",
         width: "60px",
         height: "60px",
@@ -87,51 +82,48 @@ function CellInput(params: CellInputParams) {
           }
         }
         const values = [...unique];
-        values.sort();
+        values.sort((a, b) => a - b);
         onSetCell(row, col, values);
       }}
     />
   );
 }
 
-function ClueDiv(params: {
-  clue: Clue;
-  side: Side;
-  index: number;
-  valid: ValidationResult | null;
-}) {
+function ClueDiv(params: { clue: Clue; side: Side; index: number; valid?: ValidationResult }) {
   const { clue, side, index, valid } = params;
   const errorKey = errorToKey({ kind: "clue", side, index });
   const hasError = valid?.errorKeys.has(errorKey) ?? false;
   return (
     <div className="text-center" style={{ color: hasError ? "red" : "" }}>
-      {clue.count || ""}
+      {clue.count ?? ""}
     </div>
   );
 }
 
-function parseDifficulty(d: string | null): Difficulty | undefined {
-  if (d === "easy" || d === "hard" || d === "extreme") {
-    return d;
+function parseDifficulty(params: URLSearchParams): Difficulty {
+  const raw = params.get("difficulty");
+  if (raw === "easy" || raw === "hard" || raw === "extreme") {
+    return raw;
   }
+  return "easy";
 }
 
-function App() {
-  const config: RefObject<Config | null> = React.useRef(null);
-  if (config.current === null) {
-    const params = new URLSearchParams(window.location.search);
+function App(): ReactElement {
+  const config: RefObject<Config | undefined> = React.useRef(undefined);
+  if (!config.current) {
+    const params = new URLSearchParams(globalThis.location.search);
     const configParam = params.get("config");
     if (configParam) {
       config.current = parseConfig(configParam);
     } else {
-      const difficulty = parseDifficulty(params.get("difficulty")) ?? "easy";
+      const difficulty = parseDifficulty(params);
       config.current = randomPuzzle(6, difficulty);
       params.set("config", encodeConfig(config.current));
-      window.history.replaceState(null, "", `?${params.toString()}`);
+      globalThis.history.replaceState(null, "", `?${params.toString()}`);
     }
   }
   const [grid, setGrid] = useState(makeGrid(config.current));
-  const [valid, setValid] = useState<ValidationResult | null>(null);
+  const [valid, setValid] = useState<ValidationResult | undefined>(undefined);
   const [hint, setHint] = useState<Hint | undefined>(undefined);
   const [undoStack, setUndoStack] = useState<Grid[]>([grid]);
   const [redoStack, setRedoStack] = useState<Grid[]>([]);
@@ -153,20 +145,20 @@ function App() {
 
   function reset() {
     if (undoStack.length > 1) {
-      const init = undoStack[0];
+      const [init] = undoStack;
       setUndoStack([...undoStack, init]);
       setRedoStack([]);
       setGrid(init);
-      setValid(null);
+      setValid(undefined);
       setHint(undefined);
     }
   }
 
   function undo() {
     if (undoStack.length > 1) {
-      const last = undoStack[undoStack.length - 1];
-      const desired = undoStack[undoStack.length - 2];
-      setUndoStack(undoStack.slice(0, undoStack.length - 1));
+      const last = undoStack.at(-1)!;
+      const desired = undoStack.at(-2)!;
+      setUndoStack(undoStack.slice(0, -1));
       setRedoStack([...redoStack, last]);
       setGrid(desired);
       setValid(validateGrid(desired));
@@ -176,9 +168,9 @@ function App() {
 
   function redo() {
     if (redoStack.length > 0) {
-      const last = redoStack[redoStack.length - 1];
+      const last = redoStack.at(-1)!;
       setUndoStack([...undoStack, last]);
-      setRedoStack(redoStack.slice(0, redoStack.length - 1));
+      setRedoStack(redoStack.slice(0, -1));
       validateGrid(last);
       setGrid(last);
       setValid(validateGrid(last));
@@ -188,11 +180,15 @@ function App() {
 
   function check() {
     if (undoStack.length > 1) {
-      const init = undoStack[0];
+      const [init] = undoStack;
       const solver = makeSolver(init);
-      while (solveIter(solver) !== undefined) {}
-      const solution = solverToCells(solver, init.cells);
-      setValid(validateAgainstSolution(grid, solution));
+      while (true) {
+        if (!solveIter(solver)) {
+          const solution = solverToCells(solver, init.cells);
+          setValid(validateAgainstSolution(grid, solution));
+          break;
+        }
+      }
     }
   }
 
@@ -243,13 +239,7 @@ function App() {
         >
           <div />
           {grid.clues.top.map((clue, c) => (
-            <ClueDiv
-              key={`clue-top-${c}`}
-              clue={clue}
-              side="top"
-              index={c}
-              valid={valid}
-            />
+            <ClueDiv key={`clue-top-${c}`} clue={clue} side="top" index={c} valid={valid} />
           ))}
           <div />
 
@@ -286,13 +276,7 @@ function App() {
 
           <div />
           {grid.clues.bottom.map((clue, c) => (
-            <ClueDiv
-              key={`clue-bottom-${c}`}
-              clue={clue}
-              side="bottom"
-              index={c}
-              valid={valid}
-            />
+            <ClueDiv key={`clue-bottom-${c}`} clue={clue} side="bottom" index={c} valid={valid} />
           ))}
           <div />
         </div>
@@ -305,14 +289,11 @@ function App() {
           Undo
         </button>
         &nbsp;
-        <button onClick={redo} disabled={redoStack.length < 1}>
+        <button onClick={redo} disabled={redoStack.length === 0}>
           Redo
         </button>
         &nbsp;
-        <button
-          onClick={check}
-          disabled={undoStack.length < 1 || valid?.solved}
-        >
+        <button onClick={check} disabled={undoStack.length === 0 || valid?.solved}>
           Check
         </button>
         &nbsp;

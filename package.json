@@ -1,12 +1,14 @@
 {
   "name": "skyscrapers",
-  "private": true,
   "version": "0.0.0",
+  "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "fmt": "oxfmt .",
     "lint": "oxlint .",
+    "lint-fix": "oxlint --fix .",
     "test": "vitest",
     "preview": "vite preview",
     "knip": "knip"
@@ -16,12 +18,15 @@
     "react-dom": "^19.2.5"
   },
   "devDependencies": {
+    "@standard-config/oxlint": "^2.10.0",
     "@types/node": "^24.19.1",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
     "knip": "^6.40.0",
+    "oxfmt": "^0.72.0",
     "oxlint": "^1.85.0",
+    "oxlint-tsgolint": "^7.0.2004",
     "typescript": "~6.0.2",
     "vite": "^8.0.10",
     "vitest": "^4.1.6"

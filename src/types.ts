@@ -13,7 +13,7 @@ export type Cell = {
  * clues.
  */
 export type Clue = {
-  count: number | null;
+  count?: number;
 };
 
 /**

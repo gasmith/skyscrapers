@@ -20,7 +20,7 @@ function makePermutationInfo(values: number[]): PermutationInfo {
 }
 
 /** Lazily-initialized cache of permutation data. */
-const cachedPermutationData: Map<number, PermutationInfo[]> = new Map();
+const cachedPermutationData = new Map<number, PermutationInfo[]>();
 
 /** Returns `PermutationInfo` for all permutations of 1..=n. */
 function getPermutations(n: number): PermutationInfo[] {
@@ -50,7 +50,7 @@ export function makeSolver(grid: Grid): Solver {
   for (let r = 0; r < grid.size; ++r) {
     for (let c = 0; c < grid.size; ++c) {
       const cell = grid.cells[r][c];
-      if (cell.value.length == 0) {
+      if (cell.value.length === 0) {
         cellMasks[r][c] = (1 << grid.size) - 1;
       } else {
         for (const value of grid.cells[r][c].value) {
@@ -60,20 +60,20 @@ export function makeSolver(grid: Grid): Solver {
     }
   }
   // Filter row permutations by visibility clues and cell masks.
-  const rows = new Array();
+  const rows = [];
   for (let r = 0; r < grid.size; ++r) {
     const row = data.filter((p) => {
       const visLeft = grid.clues.left[r].count;
-      if (visLeft && visLeft != p.visLeft) {
+      if (visLeft && visLeft !== p.visLeft) {
         return false;
       }
       const visRight = grid.clues.right[r].count;
-      if (visRight && visRight != p.visRight) {
+      if (visRight && visRight !== p.visRight) {
         return false;
       }
       for (let c = 0; c < grid.size; ++c) {
         const bit = 1 << (p.values[c] - 1);
-        if ((bit & cellMasks[r][c]) == 0) {
+        if ((bit & cellMasks[r][c]) === 0) {
           return false;
         }
       }
@@ -83,20 +83,20 @@ export function makeSolver(grid: Grid): Solver {
     rows.push(row);
   }
   // Filter col permutations by visibility clues and cell masks.
-  const cols = new Array();
+  const cols = [];
   for (let c = 0; c < grid.size; ++c) {
     const col = data.filter((p) => {
       const visTop = grid.clues.top[c].count;
-      if (visTop && visTop != p.visLeft) {
+      if (visTop && visTop !== p.visLeft) {
         return false;
       }
       const visBottom = grid.clues.bottom[c].count;
-      if (visBottom && visBottom != p.visRight) {
+      if (visBottom && visBottom !== p.visRight) {
         return false;
       }
       for (let r = 0; r < grid.size; ++r) {
         const bit = 1 << (p.values[r] - 1);
-        if ((bit & cellMasks[r][c]) == 0) {
+        if ((bit & cellMasks[r][c]) === 0) {
           return false;
         }
       }
@@ -109,17 +109,14 @@ export function makeSolver(grid: Grid): Solver {
 }
 
 /** Propagates row/col permutation constraints to cells. */
-function propagateToCells(
-  solver: Solver,
-  getMask: (row: number, col: number) => number,
-): Pos[] {
-  let cells: Pos[] = [];
+function propagateToCells(solver: Solver, getMask: (row: number, col: number) => number): Pos[] {
+  const cells: Pos[] = [];
   for (let r = 0; r < solver.size; ++r) {
     for (let c = 0; c < solver.size; ++c) {
       const mask = getMask(r, c);
       const prev = solver.cellMasks[r][c];
       solver.cellMasks[r][c] &= mask;
-      if (prev != solver.cellMasks[r][c]) {
+      if (prev !== solver.cellMasks[r][c]) {
         cells.push({ row: r, col: c });
       }
     }
@@ -142,7 +139,9 @@ function propagateFromCells(solver: Solver, cells: Pos[]) {
     solver.rows[r] = solver.rows[r].filter((perm) => {
       for (let c = 0; c < solver.size; c++) {
         const bit = 1 << (perm.values[c] - 1);
-        if ((solver.cellMasks[r][c] & bit) === 0) return false;
+        if ((solver.cellMasks[r][c] & bit) === 0) {
+          return false;
+        }
       }
       return true;
     });
@@ -153,7 +152,9 @@ function propagateFromCells(solver: Solver, cells: Pos[]) {
     solver.cols[c] = solver.cols[c].filter((perm) => {
       for (let r = 0; r < solver.size; r++) {
         const bit = 1 << (perm.values[r] - 1);
-        if ((solver.cellMasks[r][c] & bit) === 0) return false;
+        if ((solver.cellMasks[r][c] & bit) === 0) {
+          return false;
+        }
       }
       return true;
     });
@@ -190,7 +191,7 @@ function propagateColConstraints(solver: Solver): Pos[] {
 
 /** Extracts an array of values from a bitmask. */
 function extractValues(size: number, mask: number): number[] {
-  let values = [];
+  const values = [];
   for (let bit = 0; bit < size; ++bit) {
     if (mask & (1 << bit)) {
       values.push(bit + 1);
@@ -201,7 +202,7 @@ function extractValues(size: number, mask: number): number[] {
 
 /** Extracts an array of indexes from a bitmask. */
 function extractIndexes(size: number, mask: number): number[] {
-  let values = [];
+  const values = [];
   for (let bit = 0; bit < size; ++bit) {
     if (mask & (1 << bit)) {
       values.push(bit);
@@ -289,11 +290,8 @@ type Fish = {
 };
 
 /** Eliminates fish. */
-function eliminateFish(
-  solver: Solver,
-  options?: EliminateFishOptions,
-): Fish | undefined {
-  let maxGroupSize = options?.maxGroupSize ?? 3;
+function eliminateFish(solver: Solver, options?: EliminateFishOptions): Fish | undefined {
+  const maxGroupSize = options?.maxGroupSize ?? 3;
   // X-Wings and swordfish only.
   for (let v = 0; v < solver.size; v++) {
     const valBit = 1 << v;
@@ -309,7 +307,9 @@ function eliminateFish(
       (r) => {
         let colMask = 0;
         for (let c = 0; c < solver.size; c++) {
-          if ((solver.cellMasks[r][c] & valBit) !== 0) colMask |= 1 << c;
+          if ((solver.cellMasks[r][c] & valBit) !== 0) {
+            colMask |= 1 << c;
+          }
         }
         return colMask;
       },
@@ -323,7 +323,9 @@ function eliminateFish(
         }
       },
     );
-    if (!rowResult.isValid) return;
+    if (!rowResult.isValid) {
+      return;
+    }
     if (rowResult.changed) {
       const rows = extractIndexes(solver.size, rowResult.subsetMask);
       const cols = extractIndexes(solver.size, rowResult.unionMask);
@@ -345,7 +347,9 @@ function eliminateFish(
       (c) => {
         let rowMask = 0;
         for (let r = 0; r < solver.size; r++) {
-          if ((solver.cellMasks[r][c] & valBit) !== 0) rowMask |= 1 << r;
+          if ((solver.cellMasks[r][c] & valBit) !== 0) {
+            rowMask |= 1 << r;
+          }
         }
         return rowMask;
       },
@@ -359,7 +363,9 @@ function eliminateFish(
         }
       },
     );
-    if (!colResult.isValid) return;
+    if (!colResult.isValid) {
+      return;
+    }
     if (colResult.changed) {
       const cols = extractIndexes(solver.size, colResult.subsetMask);
       const rows = extractIndexes(solver.size, colResult.unionMask);
@@ -409,14 +415,14 @@ function eliminateByChaining(solver: Solver): Chain | undefined {
       }
       for (const [rn, cn] of neighbors) {
         // Skip if we've already visited.
-        if (forced[rn][cn] != 0) {
+        if (forced[rn][cn] !== 0) {
           continue;
         }
         const cellMask = solver.cellMasks[rn][cn];
         const values = extractValues(solver.size, cellMask);
         // Skip if this neighbor doesn't have this value.
         const idx = values.indexOf(vv);
-        if (idx < 0) {
+        if (idx === -1) {
           continue;
         }
         // If there's exactly one other possible option, it is forced.
@@ -463,7 +469,7 @@ function isSolved(solver: Solver): boolean {
   for (let r = 0; r < solver.size; ++r) {
     for (let c = 0; c < solver.size; ++c) {
       const mask = solver.cellMasks[r][c];
-      if ((mask & (mask - 1)) != 0) {
+      if ((mask & (mask - 1)) !== 0) {
         return false;
       }
     }
@@ -472,10 +478,7 @@ function isSolved(solver: Solver): boolean {
 }
 
 /** One iteration of constraint propagation, returns true if progress made. */
-export function solveIter(
-  solver: Solver,
-  hintKinds: Set<HintKind> | undefined = undefined,
-): Hint | undefined {
+export function solveIter(solver: Solver, hintKinds?: Set<HintKind>): Hint | undefined {
   if (hintKinds === undefined || hintKinds.has("row")) {
     const cells = propagateRowConstraints(solver);
     if (cells.length > 0) {
@@ -506,12 +509,12 @@ export function solveIter(
 }
 
 /** Attempts to solve with constraint propagation, returns true if fully solved. */
-export function trySolve(
-  solver: Solver,
-  hintKinds: Set<Hint["kind"]>,
-): boolean {
-  while (solveIter(solver, hintKinds) !== undefined) {}
-  return isSolved(solver);
+export function trySolve(solver: Solver, hintKinds: Set<Hint["kind"]>): boolean {
+  while (true) {
+    if (!solveIter(solver, hintKinds)) {
+      return isSolved(solver);
+    }
+  }
 }
 
 /** Propagates solver cell state to the grid as pencil marks. */
@@ -541,7 +544,5 @@ export function solverToCells(
     return matchesMask(cell, mask) ? cell : updateCell(cell, mask);
   }
 
-  return cells.map((row, r) =>
-    row.map((cell, c) => maybeUpdateCell(cell, solver.cellMasks[r][c])),
-  );
+  return cells.map((row, r) => row.map((cell, c) => maybeUpdateCell(cell, solver.cellMasks[r][c])));
 }

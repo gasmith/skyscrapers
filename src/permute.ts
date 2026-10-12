@@ -1,5 +1,5 @@
 /** Swap two elements in the array. */
-function swap<T>(arr: T[], i: number, j: number) {
+function swap(arr: unknown[], i: number, j: number) {
   const v = arr[i];
   arr[i] = arr[j];
   arr[j] = v;
@@ -24,7 +24,7 @@ function permuteInner<T>(arr: T[], k: number, result: T[][]) {
 
 /** Heap's algorithm to generate all permutations of an array. */
 export default function permute<T>(arr: T[]): T[][] {
-  const result = new Array();
+  const result: T[][] = [];
   permuteInner(arr, arr.length, result);
   return result;
 }

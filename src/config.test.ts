@@ -4,7 +4,7 @@ import type { Config } from "./types";
 
 describe("parseConfig", () => {
   it("parses a config", () => {
-    expect(parseConfig("s5;t1.2;b.2.5;l3;rxx4;c123;c(2,4)5")).toEqual({
+    expect(parseConfig("s5-t1.2-b.2.5-l3-rxx4-c123-c(2,4)5")).toStrictEqual({
       size: 5,
       constraints: [
         { kind: "edge", side: "top", index: 0, value: 1 },

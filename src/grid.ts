@@ -1,18 +1,9 @@
-import type {
-  Cell,
-  Clue,
-  Config,
-  Grid,
-  ValidationError,
-  ValidationResult,
-} from "./types";
+import type { Cell, Clue, Config, Grid, ValidationError, ValidationResult } from "./types";
 
 /** Constructs a grid from the provided config. */
 export function makeGrid(config: Config): Grid {
   function makeClueArray(): Clue[] {
-    return Array.from({ length: config.size }, () => {
-      return { count: null, error: false };
-    });
+    return Array.from({ length: config.size }, () => ({}) satisfies Clue);
   }
 
   const clues = {
@@ -35,7 +26,7 @@ export function makeGrid(config: Config): Grid {
   for (const c of config.constraints) {
     if (c.kind === "edge") {
       clues[c.side][c.index].count = c.value;
-    } else if (c.kind == "cell") {
+    } else if (c.kind === "cell") {
       const cell = cells[c.row][c.col];
       cell.value = [c.value];
       cell.fixed = true;
@@ -50,7 +41,7 @@ export function makeGrid(config: Config): Grid {
 }
 
 /** Clones a grid. */
-export function cloneGrid(grid: Grid) {
+export function cloneGrid(grid: Grid): Grid {
   return {
     ...grid,
     cells: grid.cells.map((row) => row.map((cell) => ({ ...cell }))),
@@ -66,7 +57,7 @@ export function cloneGrid(grid: Grid) {
 
 /** Returns true if a clue is violated. */
 function clueIsViolated(clue: Clue, line: number[]): boolean {
-  if (clue.count === null) {
+  if (clue.count === undefined) {
     return false;
   }
   let max = 0;
@@ -77,7 +68,7 @@ function clueIsViolated(clue: Clue, line: number[]): boolean {
       max = value;
     }
   }
-  return visible != clue.count;
+  return visible !== clue.count;
 }
 
 export function errorToKey(e: ValidationError): string {
@@ -100,17 +91,17 @@ export function validateGrid(grid: Grid): ValidationResult {
   };
 
   for (let row = 0; row < grid.size; row++) {
-    const line: number[] = new Array();
-    const seen: Map<number, number> = new Map();
+    const line: number[] = [];
+    const seen = new Map<number, number>();
     let complete = true;
     for (let col = 0; col < grid.size; col++) {
       const cell = grid.cells[row][col];
-      if (cell.value.length != 1) {
+      if (cell.value.length !== 1) {
         complete = false;
         result.solved = false;
         continue;
       }
-      const value = cell.value[0];
+      const [value] = cell.value;
       line.push(value);
       const prevCol = seen.get(value);
       if (prevCol === undefined) {
@@ -123,33 +114,29 @@ export function validateGrid(grid: Grid): ValidationResult {
     }
     if (complete) {
       if (clueIsViolated(grid.clues.left[row], line)) {
-        result.errorKeys.add(
-          errorToKey({ kind: "clue", side: "left", index: row }),
-        );
+        result.errorKeys.add(errorToKey({ kind: "clue", side: "left", index: row }));
         result.solved = false;
       }
       line.reverse();
       if (clueIsViolated(grid.clues.right[row], line)) {
-        result.errorKeys.add(
-          errorToKey({ kind: "clue", side: "right", index: row }),
-        );
+        result.errorKeys.add(errorToKey({ kind: "clue", side: "right", index: row }));
         result.solved = false;
       }
     }
   }
 
   for (let col = 0; col < grid.size; col++) {
-    const line: number[] = new Array();
-    const seen: Map<number, number> = new Map();
+    const line: number[] = [];
+    const seen = new Map<number, number>();
     let complete = true;
     for (let row = 0; row < grid.size; row++) {
       const cell = grid.cells[row][col];
-      if (cell.value.length != 1) {
+      if (cell.value.length !== 1) {
         complete = false;
         result.solved = false;
         continue;
       }
-      const value = cell.value[0];
+      const [value] = cell.value;
       line.push(value);
       const prevRow = seen.get(value);
       if (prevRow === undefined) {
@@ -162,16 +149,12 @@ export function validateGrid(grid: Grid): ValidationResult {
     }
     if (complete) {
       if (clueIsViolated(grid.clues.top[col], line)) {
-        result.errorKeys.add(
-          errorToKey({ kind: "clue", side: "top", index: col }),
-        );
+        result.errorKeys.add(errorToKey({ kind: "clue", side: "top", index: col }));
         result.solved = false;
       }
       line.reverse();
       if (clueIsViolated(grid.clues.bottom[col], line)) {
-        result.errorKeys.add(
-          errorToKey({ kind: "clue", side: "bottom", index: col }),
-        );
+        result.errorKeys.add(errorToKey({ kind: "clue", side: "bottom", index: col }));
         result.solved = false;
       }
     }
@@ -183,22 +166,17 @@ export function validateGrid(grid: Grid): ValidationResult {
 /**
  * Validates that a partially-solved grid does not contradict the solution.
  */
-export function validateAgainstSolution(
-  grid: Grid,
-  solution: Cell[][],
-): ValidationResult {
+export function validateAgainstSolution(grid: Grid, solution: Cell[][]): ValidationResult {
   const result: ValidationResult = {
     solved: false,
     errorKeys: new Set(),
   };
   for (let col = 0; col < grid.size; col++) {
     for (let row = 0; row < grid.size; row++) {
-      const value = solution[row][col].value[0]!;
+      const [value] = solution[row][col].value;
       const cell = grid.cells[row][col];
-      if (!cell.value.includes(value)) {
-        if (cell.value.length > 0) {
-          result.errorKeys.add(errorToKey({ kind: "cell", row, col }));
-        }
+      if (!cell.value.includes(value) && cell.value.length > 0) {
+        result.errorKeys.add(errorToKey({ kind: "cell", row, col }));
       }
     }
   }
