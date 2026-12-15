@@ -108,6 +108,11 @@ function parseDifficulty(params: URLSearchParams): Difficulty {
   return "easy";
 }
 
+function parseSize(params: URLSearchParams): number {
+  const raw = Math.trunc(Number(params.get("size") ?? "5"));
+  return Math.min(Math.max(raw, 3), 8);
+}
+
 function App(): ReactElement {
   const config: RefObject<Config | undefined> = React.useRef(undefined);
   if (!config.current) {
@@ -116,11 +121,14 @@ function App(): ReactElement {
     if (configParam) {
       config.current = parseConfig(configParam);
     } else {
+      const size = parseSize(params);
       const difficulty = parseDifficulty(params);
-      config.current = randomPuzzle(6, difficulty);
-      params.set("config", encodeConfig(config.current));
-      globalThis.history.replaceState(null, "", `?${params.toString()}`);
+      config.current = randomPuzzle(size, difficulty);
+      params.set("difficulty", difficulty);
     }
+    params.set("size", config.current.size.toString());
+    params.set("config", encodeConfig(config.current));
+    globalThis.history.replaceState(null, "", `?${params.toString()}`);
   }
   const [grid, setGrid] = useState(makeGrid(config.current));
   const [valid, setValid] = useState<ValidationResult | undefined>(undefined);
