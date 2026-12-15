@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import type { ReactElement, RefObject } from "react";
+import type { CSSProperties, ReactElement, RefObject } from "react";
 // oxlint-disable-next-line import/no-unassigned-import
 import "./App.css";
 import type {
@@ -49,23 +49,26 @@ function CellInput(params: CellInputParams) {
   const errorKey = errorToKey({ kind: "cell", row, col });
   const hasError = valid?.errorKeys.has(errorKey) ?? false;
   const hasHint = hint ? hintAffectsCell(row, col, hint) : false;
+  const classes = ["cell"];
+  if (cell.fixed) {
+    classes.push("cell--fixed");
+  }
+  if (cell.value.length === 1) {
+    classes.push("cell--value");
+  }
+  if (hasError) {
+    classes.push("cell--error");
+  }
+  if (hasHint) {
+    classes.push("cell--hint");
+  }
   return (
     <input
-      style={{
-        textAlign: "center",
-        fontWeight: cell.value.length === 1 ? "bold" : "normal",
-        fontSize: cell.value.length === 1 ? "24px" : "inherit",
-        color: hasError ? "red" : "",
-        width: "60px",
-        height: "60px",
-        margin: "4px",
-        borderStyle: "solid",
-        borderWidth: 2,
-        borderRadius: 4,
-        borderColor: hasHint ? "#ffff00" : "#444444",
-      }}
+      className={classes.join(" ")}
       key={`${row}-${col}`}
       type="text"
+      inputMode="numeric"
+      autoComplete="off"
       value={cell.value.join("")}
       disabled={cell.fixed}
       onChange={(e) => {
@@ -93,11 +96,11 @@ function ClueDiv(params: { clue: Clue; side: Side; index: number; valid?: Valida
   const { clue, side, index, valid } = params;
   const errorKey = errorToKey({ kind: "clue", side, index });
   const hasError = valid?.errorKeys.has(errorKey) ?? false;
-  return (
-    <div className="text-center" style={{ color: hasError ? "red" : "" }}>
-      {clue.count ?? ""}
-    </div>
-  );
+  const classes = ["clue", `clue--${side}`];
+  if (hasError) {
+    classes.push("clue--error");
+  }
+  return <div className={classes.join(" ")}>{clue.count ?? ""}</div>;
 }
 
 function parseDifficulty(params: URLSearchParams): Difficulty {
@@ -229,91 +232,73 @@ function App(): ReactElement {
   }
 
   return (
-    <>
-      <div className="p-6 font-sans">
-        <h1 className="text-2xl font-bold mb-4">
-          {valid?.solved ? "🎉 " : ""}
-          &nbsp; Skyscrapers &nbsp;
-          {valid?.solved ? " 🎉" : ""}
-        </h1>
-        <br />
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: `40px repeat(${grid.size}, 72px) 40px`,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <div />
-          {grid.clues.top.map((clue, c) => (
-            <ClueDiv key={`clue-top-${c}`} clue={clue} side="top" index={c} valid={valid} />
-          ))}
-          <div />
+    <div className="app">
+      <h1>{valid?.solved ? "🎉 Skyscrapers 🎉" : "Skyscrapers"}</h1>
+      <div className="board" style={{ "--size": grid.size } as CSSProperties}>
+        <div />
+        {grid.clues.top.map((clue, c) => (
+          <ClueDiv key={`clue-top-${c}`} clue={clue} side="top" index={c} valid={valid} />
+        ))}
+        <div />
 
-          {grid.cells.map((row, r) => (
-            <React.Fragment key={r}>
-              <ClueDiv
-                key={`clue-left-${r}`}
-                clue={grid.clues.left[r]}
-                side="left"
-                index={r}
+        {grid.cells.map((row, r) => (
+          <React.Fragment key={r}>
+            <ClueDiv
+              key={`clue-left-${r}`}
+              clue={grid.clues.left[r]}
+              side="left"
+              index={r}
+              valid={valid}
+            />
+            {row.map((cell, c) => (
+              <CellInput
+                key={`cell-${r}-${c}`}
+                row={r}
+                col={c}
+                cell={cell}
+                gridSize={grid.size}
+                onSetCell={setCell}
                 valid={valid}
+                hint={hint}
               />
-              {row.map((cell, c) => (
-                <CellInput
-                  key={`cell-${r}-${c}`}
-                  row={r}
-                  col={c}
-                  cell={cell}
-                  gridSize={grid.size}
-                  onSetCell={setCell}
-                  valid={valid}
-                  hint={hint}
-                />
-              ))}
-              <ClueDiv
-                key={`clue-right-${r}`}
-                clue={grid.clues.right[r]}
-                side="right"
-                index={r}
-                valid={valid}
-              />
-            </React.Fragment>
-          ))}
+            ))}
+            <ClueDiv
+              key={`clue-right-${r}`}
+              clue={grid.clues.right[r]}
+              side="right"
+              index={r}
+              valid={valid}
+            />
+          </React.Fragment>
+        ))}
 
-          <div />
-          {grid.clues.bottom.map((clue, c) => (
-            <ClueDiv key={`clue-bottom-${c}`} clue={clue} side="bottom" index={c} valid={valid} />
-          ))}
-          <div />
-        </div>
-        <br />
+        <div />
+        {grid.clues.bottom.map((clue, c) => (
+          <ClueDiv key={`clue-bottom-${c}`} clue={clue} side="bottom" index={c} valid={valid} />
+        ))}
+        <div />
+      </div>
+      <div className="controls">
         <button onClick={reset} disabled={undoStack.length < 2}>
           Reset
         </button>
-        &nbsp;
         <button onClick={undo} disabled={undoStack.length < 2}>
           Undo
         </button>
-        &nbsp;
         <button onClick={redo} disabled={redoStack.length === 0}>
           Redo
         </button>
-        &nbsp;
         <button onClick={check} disabled={undoStack.length === 0 || valid?.solved}>
           Check
         </button>
-        &nbsp;
         <button onClick={toggleHint} disabled={valid?.solved}>
           Hint
         </button>
-        &nbsp;
         <button onClick={stepSolver} disabled={valid?.solved}>
           Step Solver
         </button>
       </div>
-    </>
+    </div>
   );
 }
 
