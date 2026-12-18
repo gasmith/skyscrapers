@@ -25,6 +25,7 @@
     ),
     64px
   );
+  --value-size: calc(var(--cell-size) * 0.42);
 
   display: grid;
   grid-template-areas:
@@ -34,8 +35,6 @@
   grid-template-columns: var(--clue-size) auto var(--clue-size);
   grid-template-rows: auto auto auto;
   gap: var(--clue-gap);
-  align-items: center;
-  justify-items: center;
 }
 
 .board__grid {
@@ -81,7 +80,7 @@
 }
 
 .clue {
-  font-size: 0.875rem;
+  font-size: var(--value-size);
   line-height: 1;
   color: var(--text);
 }
@@ -116,7 +115,7 @@
     linear-gradient(var(--cell-fixed, transparent), var(--cell-fixed, transparent));
   color: var(--text);
   font-family: var(--mono);
-  font-size: calc(var(--cell-size) * 0.28);
+  font-size: calc(var(--cell-size) * 0.22);
   line-height: 1;
   text-align: center;
   cursor: default;
@@ -189,7 +188,7 @@
 
 .cell--value {
   color: var(--text-h);
-  font-size: calc(var(--cell-size) * 0.42);
+  font-size: var(--value-size);
   font-weight: 800;
 }
 
