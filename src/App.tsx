@@ -282,7 +282,7 @@ function App(): ReactElement {
       <h1>{valid?.solved ? "🎉 Skyscrapers 🎉" : "Skyscrapers"}</h1>
       {cheatCount > 0 && (
         <p className="cheat-badge" role="status">
-          you cheated ({cheatCount})
+          you have cheated
         </p>
       )}
       <div className="board" style={{ "--size": grid.size } as CSSProperties}>
