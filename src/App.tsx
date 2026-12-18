@@ -286,22 +286,19 @@ function App(): ReactElement {
         </p>
       )}
       <div className="board" style={{ "--size": grid.size } as CSSProperties}>
-        <div />
-        {grid.clues.top.map((clue, c) => (
-          <ClueDiv key={`clue-top-${c}`} clue={clue} side="top" index={c} valid={valid} />
-        ))}
-        <div />
-
-        {grid.cells.map((row, r) => (
-          <React.Fragment key={r}>
-            <ClueDiv
-              key={`clue-left-${r}`}
-              clue={grid.clues.left[r]}
-              side="left"
-              index={r}
-              valid={valid}
-            />
-            {row.map((cell, c) => (
+        <div className="clues clues--top">
+          {grid.clues.top.map((clue, c) => (
+            <ClueDiv key={`clue-top-${c}`} clue={clue} side="top" index={c} valid={valid} />
+          ))}
+        </div>
+        <div className="clues clues--left">
+          {grid.clues.left.map((clue, r) => (
+            <ClueDiv key={`clue-left-${r}`} clue={clue} side="left" index={r} valid={valid} />
+          ))}
+        </div>
+        <div className="board__grid">
+          {grid.cells.map((row, r) =>
+            row.map((cell, c) => (
               <CellInput
                 key={`cell-${r}-${c}`}
                 row={r}
@@ -312,22 +309,19 @@ function App(): ReactElement {
                 valid={valid}
                 hint={hint}
               />
-            ))}
-            <ClueDiv
-              key={`clue-right-${r}`}
-              clue={grid.clues.right[r]}
-              side="right"
-              index={r}
-              valid={valid}
-            />
-          </React.Fragment>
-        ))}
-
-        <div />
-        {grid.clues.bottom.map((clue, c) => (
-          <ClueDiv key={`clue-bottom-${c}`} clue={clue} side="bottom" index={c} valid={valid} />
-        ))}
-        <div />
+            )),
+          )}
+        </div>
+        <div className="clues clues--right">
+          {grid.clues.right.map((clue, r) => (
+            <ClueDiv key={`clue-right-${r}`} clue={clue} side="right" index={r} valid={valid} />
+          ))}
+        </div>
+        <div className="clues clues--bottom">
+          {grid.clues.bottom.map((clue, c) => (
+            <ClueDiv key={`clue-bottom-${c}`} clue={clue} side="bottom" index={c} valid={valid} />
+          ))}
+        </div>
       </div>
       <div className="controls">
         <div className="controls__group">

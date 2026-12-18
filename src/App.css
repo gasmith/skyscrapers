@@ -11,21 +11,73 @@
 
 .board {
   --clue-size: clamp(20px, 7vw, 40px);
-  --cell-gap: 8px;
-  /* Shrink cells so the whole board fits the viewport width. */
+  --clue-gap: 6px;
+  --grid-line: 1px;
+  /* Shrink cells so the whole board, including clues and the outer border, fits the viewport. */
   --cell-size: clamp(
     28px,
-    calc((100vw - 2rem - 2 * var(--clue-size) - (var(--size) + 1) * var(--cell-gap)) / var(--size)),
+    calc(
+      (
+          100vw - 2rem - 2 * var(--clue-size) - 2 * var(--clue-gap) - (var(--size) - 1) *
+            var(--grid-line) - 4px
+        ) /
+        var(--size)
+    ),
     64px
   );
 
   display: grid;
-  grid-template-columns:
-    var(--clue-size) repeat(var(--size), var(--cell-size))
-    var(--clue-size);
-  gap: var(--cell-gap);
+  grid-template-areas:
+    ". top ."
+    "left grid right"
+    ". bottom .";
+  grid-template-columns: var(--clue-size) auto var(--clue-size);
+  grid-template-rows: auto auto auto;
+  gap: var(--clue-gap);
   align-items: center;
+  justify-items: center;
+}
+
+.board__grid {
+  grid-area: grid;
+  display: grid;
+  grid-template-columns: repeat(var(--size), var(--cell-size));
+  gap: var(--grid-line);
+  border: 2px solid var(--grid-line-color);
+  background: var(--grid-line-color);
+}
+
+.clues {
+  display: grid;
+  gap: var(--grid-line);
+}
+
+.clues--top,
+.clues--bottom {
+  grid-template-columns: repeat(var(--size), var(--cell-size));
   justify-content: center;
+}
+
+.clues--left,
+.clues--right {
+  grid-template-rows: repeat(var(--size), var(--cell-size));
+  align-content: center;
+}
+
+.clues--top {
+  grid-area: top;
+}
+
+.clues--left {
+  grid-area: left;
+}
+
+.clues--right {
+  grid-area: right;
+}
+
+.clues--bottom {
+  grid-area: bottom;
 }
 
 .clue {
@@ -36,10 +88,12 @@
 
 /* Keep row clues flush against the board so their gap matches the top/bottom clues. */
 .clue--left {
+  align-self: center;
   text-align: right;
 }
 
 .clue--right {
+  align-self: center;
   text-align: left;
 }
 
@@ -54,9 +108,11 @@
   justify-content: center;
   width: var(--cell-size);
   height: var(--cell-size);
-  border: 2px solid var(--border);
-  border-radius: 4px;
-  background: transparent;
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--cell-active, transparent), var(--cell-active, transparent)),
+    linear-gradient(var(--cell-hint, transparent), var(--cell-hint, transparent)),
+    linear-gradient(var(--cell-fixed, transparent), var(--cell-fixed, transparent));
   color: var(--text-h);
   font-family: var(--mono);
   font-size: calc(var(--cell-size) * 0.28);
@@ -79,7 +135,6 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 4px;
   background: transparent;
   color: transparent;
   -webkit-text-fill-color: transparent;
@@ -92,13 +147,13 @@
   outline: none;
 }
 
-.cell:has(.cell__input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.cell:has(.cell__input:focus) {
+  --cell-active: var(--accent-bg);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .cell--fixed {
-  background: var(--cell-fixed-bg);
+  --cell-fixed: var(--cell-fixed-bg);
   cursor: default;
 }
 
@@ -116,7 +171,7 @@
 }
 
 .cell--hint {
-  border-color: var(--hint);
+  --cell-hint: var(--hint-bg);
 }
 
 .controls {
