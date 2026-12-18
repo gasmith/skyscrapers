@@ -64,7 +64,7 @@ function savePuzzle(config: string): void {
     undoStack: [grid],
     redoStack: [],
     hintCount: 0,
-    cheated: false,
+    cheatCount: 0,
   });
 }
 
@@ -79,7 +79,7 @@ afterEach(() => {
 });
 
 describe("game storage", () => {
-  test("round-trips the grid, history, validation, hint count, and cheat status", () => {
+  test("round-trips the grid, history, validation, hint count, and cheat count", () => {
     const grid = makeGrid();
     const undoStack = [makeGrid(), grid];
     const redoStack = [makeGrid()];
@@ -88,7 +88,7 @@ describe("game storage", () => {
       undoStack,
       redoStack,
       hintCount: 3,
-      cheated: true,
+      cheatCount: 2,
       valid: { solved: false, errorKeys: new Set(["cell-0-1"]) },
     });
 
@@ -98,7 +98,7 @@ describe("game storage", () => {
     expect(loaded!.undoStack).toStrictEqual(undoStack);
     expect(loaded!.redoStack).toStrictEqual(redoStack);
     expect(loaded!.hintCount).toBe(3);
-    expect(loaded!.cheated).toBe(true);
+    expect(loaded!.cheatCount).toBe(2);
     expect(loaded!.valid?.solved).toBe(false);
     expect(loaded!.valid?.errorKeys).toStrictEqual(new Set(["cell-0-1"]));
   });
@@ -117,7 +117,7 @@ describe("game storage", () => {
     );
     const loaded = loadGameState("s2");
     expect(loaded?.hintCount).toBe(0);
-    expect(loaded?.cheated).toBe(false);
+    expect(loaded?.cheatCount).toBe(0);
   });
 
   test("keeps puzzles separate", () => {
@@ -199,7 +199,7 @@ describe("game storage", () => {
       undoStack: [makeGrid(), grid],
       redoStack: [makeGrid()],
       hintCount: 2,
-      cheated: true,
+      cheatCount: 1,
     });
 
     const loaded = loadGameState("s2");
@@ -207,7 +207,7 @@ describe("game storage", () => {
     expect(loaded?.undoStack).toStrictEqual([grid]);
     expect(loaded?.redoStack).toStrictEqual([]);
     expect(loaded?.hintCount).toBe(2);
-    expect(loaded?.cheated).toBe(true);
+    expect(loaded?.cheatCount).toBe(1);
   });
 
   test("does not throw when storage is unavailable", () => {
@@ -233,7 +233,7 @@ describe("game storage", () => {
         undoStack: [grid],
         redoStack: [],
         hintCount: 0,
-        cheated: false,
+        cheatCount: 0,
       }),
     ).not.toThrow();
     expect(loadGameState("s2")).toBeUndefined();

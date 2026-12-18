@@ -145,7 +145,7 @@ function App(): ReactElement {
       undoStack: [grid],
       redoStack: [],
       hintCount: 0,
-      cheated: false,
+      cheatCount: 0,
       valid: undefined,
     };
   });
@@ -155,11 +155,18 @@ function App(): ReactElement {
   const [hintCount, setHintCount] = useState(initial.hintCount);
   const [undoStack, setUndoStack] = useState<Grid[]>(initial.undoStack);
   const [redoStack, setRedoStack] = useState<Grid[]>(initial.redoStack);
-  const [cheated, setCheated] = useState(initial.cheated);
+  const [cheatCount, setCheatCount] = useState(initial.cheatCount);
 
   React.useEffect(() => {
-    saveGameState(initial.key, { grid, undoStack, redoStack, hintCount, cheated, valid });
-  }, [initial.key, grid, undoStack, redoStack, hintCount, cheated, valid]);
+    saveGameState(initial.key, {
+      grid,
+      undoStack,
+      redoStack,
+      hintCount,
+      cheatCount,
+      valid,
+    });
+  }, [initial.key, grid, undoStack, redoStack, hintCount, cheatCount, valid]);
 
   function setCell(r: number, c: number, value: number[]) {
     setGrid((prev) => {
@@ -258,21 +265,19 @@ function App(): ReactElement {
   }
 
   function requestSolverStep() {
-    if (!cheated) {
-      if (!globalThis.confirm("Are you sure you want to cheat?")) {
-        return;
-      }
-      setCheated(true);
+    if (cheatCount === 0 && !globalThis.confirm("Are you sure you want to cheat?")) {
+      return;
     }
+    setCheatCount((count) => count + 1);
     stepSolver();
   }
 
   return (
     <div className="app">
       <h1>{valid?.solved ? "🎉 Skyscrapers 🎉" : "Skyscrapers"}</h1>
-      {cheated && (
+      {cheatCount > 0 && (
         <p className="cheat-badge" role="status">
-          you have t acheated
+          you cheated ({cheatCount})
         </p>
       )}
       <div className="board" style={{ "--size": grid.size } as CSSProperties}>

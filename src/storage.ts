@@ -10,7 +10,7 @@ type GameState = {
   undoStack: Grid[];
   redoStack: Grid[];
   hintCount: number;
-  cheated: boolean;
+  cheatCount: number;
   valid?: ValidationResult;
 };
 
@@ -21,7 +21,7 @@ type PersistedState = {
   undoStack: Grid[];
   redoStack: Grid[];
   hintCount: number;
-  cheated: boolean;
+  cheatCount: number;
   valid?: {
     solved: boolean;
     errorKeys: string[];
@@ -72,7 +72,7 @@ const persistedSchema = z.object({
   undoStack: z.array(gridSchema),
   redoStack: z.array(gridSchema),
   hintCount: z.number().int().nonnegative().default(0),
-  cheated: z.boolean().default(false),
+  cheatCount: z.number().int().nonnegative().default(0),
   valid: validSchema.optional(),
 });
 
@@ -179,13 +179,13 @@ export function loadGameState(config: string): GameState | undefined {
     return undefined;
   }
 
-  const { grid, undoStack, redoStack, hintCount, cheated, valid } = result.data;
+  const { grid, undoStack, redoStack, hintCount, cheatCount, valid } = result.data;
   return {
     grid,
     undoStack,
     redoStack,
     hintCount,
-    cheated,
+    cheatCount,
     valid: valid
       ? {
           solved: valid.solved,
@@ -209,7 +209,7 @@ function tryWrite(key: string, state: GameState, includeHistory: boolean): boole
         undoStack: includeHistory ? state.undoStack : [state.grid],
         redoStack: includeHistory ? state.redoStack : [],
         hintCount: state.hintCount,
-        cheated: state.cheated,
+        cheatCount: state.cheatCount,
         valid,
       } satisfies PersistedState),
     );
