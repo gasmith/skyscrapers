@@ -60,10 +60,35 @@ function CellInput(params: CellInputParams) {
   if (hasHint) {
     classes.push("cell--hint");
   }
+  function applyDigits(raw: string) {
+    let next = [...cell.value];
+    let changed = false;
+    for (const char of raw) {
+      const value = Number(char);
+      if (!Number.isInteger(value) || value <= 0 || value > gridSize) {
+        continue;
+      }
+      changed = true;
+      if (next.includes(value)) {
+        next = next.filter((v) => v !== value);
+      } else {
+        next.push(value);
+      }
+    }
+    if (changed) {
+      next.sort((a, b) => a - b);
+      onSetCell(row, col, next);
+    }
+  }
+  const lines = cell.value.join("").match(/.{1,3}/g) ?? [];
   return (
     <div className={classes.join(" ")}>
       <span className="cell__value" aria-hidden="true">
-        {cell.value.join("")}
+        {lines.map((line, i) => (
+          <span className="cell__line" key={i}>
+            {line}
+          </span>
+        ))}
       </span>
       <input
         className="cell__input"
@@ -71,24 +96,32 @@ function CellInput(params: CellInputParams) {
         type="text"
         inputMode="numeric"
         autoComplete="off"
-        value={cell.value.join("")}
+        aria-label={`Row ${row + 1}, column ${col + 1}${
+          cell.value.length > 0 ? `: ${cell.value.join(" ")}` : ""
+        }`}
         disabled={cell.fixed}
+        onFocus={(e) => {
+          e.currentTarget.value = "";
+        }}
         onChange={(e) => {
-          const rawValues = e.target.value
-            .split("")
-            .map(Number)
-            .filter((v) => !Number.isNaN(v) && v > 0 && v <= gridSize);
-          const unique = new Set<number>();
-          for (const v of rawValues) {
-            if (unique.has(v)) {
-              unique.delete(v);
-            } else {
-              unique.add(v);
-            }
+          const input = e.currentTarget;
+          const raw = input.value;
+          input.value = "";
+          applyDigits(raw);
+        }}
+        onKeyDown={(e) => {
+          if (e.metaKey || e.ctrlKey || e.altKey) {
+            return;
           }
-          const values = [...unique];
-          values.sort((a, b) => a - b);
-          onSetCell(row, col, values);
+          if (/^[0-9]$/.test(e.key)) {
+            e.preventDefault();
+            applyDigits(e.key);
+            return;
+          }
+          if (e.key === "Backspace" || e.key === "Delete") {
+            e.preventDefault();
+            onSetCell(row, col, []);
+          }
         }}
       />
     </div>
