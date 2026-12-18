@@ -287,6 +287,7 @@ type Fish = {
   rows: number[];
   cols: number[];
   value: number;
+  eliminations: Pos[];
 };
 
 /** Eliminates fish. */
@@ -299,7 +300,7 @@ function eliminateFish(solver: Solver, options?: EliminateFishOptions): Fish | u
     // Row-to-Column evaluation for value 'v'
     // For K rows, if 'v' can only go in K columns, eliminate 'v' from those
     // columns in other rows.
-    const cells = new Array<Pos>();
+    const eliminations: Pos[] = [];
     const rowResult = processGroup(
       solver.size,
       maxGroupSize,
@@ -316,9 +317,9 @@ function eliminateFish(solver: Solver, options?: EliminateFishOptions): Fish | u
       // Setter: Enforce the new allowed COLUMNS for value 'v' in row 'r'
       (r, newColMask) => {
         for (let c = 0; c < solver.size; c++) {
-          if ((newColMask & (1 << c)) === 0) {
+          if ((newColMask & (1 << c)) === 0 && (solver.cellMasks[r][c] & valBit) !== 0) {
             solver.cellMasks[r][c] &= ~valBit; // Remove value 'v' from cell (r, c)
-            cells.push({ row: r, col: c });
+            eliminations.push({ row: r, col: c });
           }
         }
       },
@@ -329,17 +330,18 @@ function eliminateFish(solver: Solver, options?: EliminateFishOptions): Fish | u
     if (rowResult.changed) {
       const rows = extractIndexes(solver.size, rowResult.subsetMask);
       const cols = extractIndexes(solver.size, rowResult.unionMask);
-      propagateFromCells(solver, cells);
+      propagateFromCells(solver, eliminations);
       return {
         rows,
         cols,
         value: v + 1,
+        eliminations,
       };
     }
 
     // Column-to-Row evaluation for value 'v'
     // For K columns, if 'v' can only go in K rows, eliminate 'v' from those rows in other columns.
-    cells.length = 0;
+    eliminations.length = 0;
     const colResult = processGroup(
       solver.size,
       maxGroupSize,
@@ -356,9 +358,9 @@ function eliminateFish(solver: Solver, options?: EliminateFishOptions): Fish | u
       // Setter: Enforce the new allowed ROWS for value 'v' in column 'c'
       (c, newRowMask) => {
         for (let r = 0; r < solver.size; r++) {
-          if ((newRowMask & (1 << r)) === 0) {
+          if ((newRowMask & (1 << r)) === 0 && (solver.cellMasks[r][c] & valBit) !== 0) {
             solver.cellMasks[r][c] &= ~valBit; // Remove value 'v' from cell (r, c)
-            cells.push({ row: r, col: c });
+            eliminations.push({ row: r, col: c });
           }
         }
       },
@@ -369,11 +371,12 @@ function eliminateFish(solver: Solver, options?: EliminateFishOptions): Fish | u
     if (colResult.changed) {
       const cols = extractIndexes(solver.size, colResult.subsetMask);
       const rows = extractIndexes(solver.size, colResult.unionMask);
-      propagateFromCells(solver, cells);
+      propagateFromCells(solver, eliminations);
       return {
         rows,
         cols,
         value: v + 1,
+        eliminations,
       };
     }
   }

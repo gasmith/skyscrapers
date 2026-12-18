@@ -27,12 +27,9 @@ function hintAffectsCell(row: number, col: number, hint: Hint): boolean {
     case "col":
       return hint.cols.includes(col);
     case "fish":
-      return hint.rows.includes(row) && hint.cols.includes(col);
+      return hint.eliminations.some((pos) => pos.row === row && pos.col === col);
     case "chain":
-      return (
-        (hint.start.row === row && hint.start.col === col) ||
-        (hint.end.row === row && hint.end.col === col)
-      );
+      return hint.end.row === row && hint.end.col === col;
   }
 }
 

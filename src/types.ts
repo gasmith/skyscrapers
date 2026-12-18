@@ -69,6 +69,8 @@ export type Hint =
       rows: number[];
       cols: number[];
       value: number;
+      /** Cells where `value` is eliminated. */
+      eliminations: Pos[];
     }
   | {
       kind: "chain";

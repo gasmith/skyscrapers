@@ -68,6 +68,12 @@ describe("solver", () => {
       rows: [0, 4],
       cols: [1, 2],
       value: 5,
+      eliminations: [
+        { row: 1, col: 1 },
+        { row: 1, col: 2 },
+        { row: 3, col: 1 },
+        { row: 3, col: 2 },
+      ],
     });
     expect(solvedValues(gridFrom(config), FISH_HINTS)).toStrictEqual([
       [1, 3, 5, 4, 2],
