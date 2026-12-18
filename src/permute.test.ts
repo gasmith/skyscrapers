@@ -1,8 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, test, expect } from "vitest";
 import permute from "./permute";
 
 describe("permute", () => {
-  it("permutes an array", () => {
+  test("permutes an array", () => {
     expect(permute([1, 2, 3])).toStrictEqual([
       [1, 2, 3],
       [2, 1, 3],
