@@ -1,37 +1,26 @@
 import type { Cell, Clue, Config, Grid, ValidationError, ValidationResult } from "./types";
 
+function toClues(counts: Array<number | undefined>): Clue[] {
+  return counts.map((count) => (count === undefined ? {} : { count }));
+}
+
 /** Constructs a grid from the provided config. */
 export function makeGrid(config: Config): Grid {
-  function makeClueArray(): Clue[] {
-    return Array.from({ length: config.size }, () => ({}) satisfies Clue);
-  }
-
   const clues = {
-    top: makeClueArray(),
-    bottom: makeClueArray(),
-    left: makeClueArray(),
-    right: makeClueArray(),
+    top: toClues(config.clues.top),
+    bottom: toClues(config.clues.bottom),
+    left: toClues(config.clues.left),
+    right: toClues(config.clues.right),
   };
 
-  const cells: Cell[][] = Array.from({ length: config.size }, () =>
-    Array.from({ length: config.size }, () => {
-      return {
-        fixed: false,
-        value: [],
-        error: false,
-      };
+  const cells: Cell[][] = config.givens.map((row) =>
+    row.map((value) => {
+      if (value === undefined) {
+        return { fixed: false, value: [] };
+      }
+      return { fixed: true, value: [value] };
     }),
   );
-
-  for (const c of config.constraints) {
-    if (c.kind === "edge") {
-      clues[c.side][c.index].count = c.value;
-    } else if (c.kind === "cell") {
-      const cell = cells[c.row][c.col];
-      cell.value = [c.value];
-      cell.fixed = true;
-    }
-  }
 
   return {
     size: config.size,

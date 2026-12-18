@@ -40,25 +40,13 @@ export type Grid = {
 /** A side of the puzzle. */
 export type Side = "top" | "bottom" | "left" | "right";
 
-/** A puzzle constraint. */
-export type Constraint =
-  | {
-      kind: "edge";
-      side: Side;
-      index: number;
-      value: number;
-    }
-  | {
-      kind: "cell";
-      row: number;
-      col: number;
-      value: number;
-    };
-
-/** A game configuration. */
+/** A game configuration: clue counts around each border and given cell values. */
 export type Config = {
   size: number;
-  constraints: Constraint[];
+  /** Clue count per position on each side; undefined where there is no clue. */
+  clues: Record<Side, Array<number | undefined>>;
+  /** Given cell values by (row, column); undefined where the cell is editable. */
+  givens: Array<Array<number | undefined>>;
 };
 
 export type Pos = {

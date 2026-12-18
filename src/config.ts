@@ -1,107 +1,138 @@
-import type { Config, Constraint, Side } from "./types";
+import type { Config, Side } from "./types";
 
-function parseEdgeConstraints(constraints: Constraint[], side: Side, s: string) {
-  for (let i = 0; i < s.length; ++i) {
-    const value = Math.trunc(Number(s[i]));
-    if (Number.isNaN(value)) {
-      continue;
-    }
-    constraints.push({ kind: "edge", side, index: i, value });
-  }
+const SIDES: Side[] = ["top", "bottom", "left", "right"];
+const SIDE_BY_LETTER = {
+  t: "top",
+  b: "bottom",
+  l: "left",
+  r: "right",
+} as const satisfies Record<string, Side>;
+const SIDE_INITIAL: Record<Side, string> = {
+  top: "t",
+  bottom: "b",
+  left: "l",
+  right: "r",
+};
+
+function emptyCounts(size: number): Array<number | undefined> {
+  return Array.from({ length: size }, () => undefined);
 }
 
-function parseCellConstraint(constraints: Constraint[], s: string) {
-  const parts = s
-    .split("")
-    .map((v) => Math.trunc(Number(v)))
-    .filter((v) => !Number.isNaN(v));
-  if (parts.length === 3) {
-    const [row, col, value] = parts;
-    constraints.push({ kind: "cell", row, col, value });
+function parseEdgeClues(s: string): Array<{ index: number; value: number }> {
+  const clues: Array<{ index: number; value: number }> = [];
+  for (let i = 0; i < s.length; ++i) {
+    const ch = s[i];
+    if (ch >= "0" && ch <= "9") {
+      clues.push({ index: i, value: Number(ch) });
+    }
   }
+  return clues;
+}
+
+function parseCellConstraint(s: string): { row: number; col: number; value: number } | undefined {
+  const digits = s.match(/\d/g)?.map(Number);
+  if (!digits || digits.length !== 3) {
+    return undefined;
+  }
+  const [row, col, value] = digits;
+  return { row, col, value };
 }
 
 export function parseConfig(s: string): Config {
-  let size = 0;
-  const constraints: Constraint[] = [];
-  const parts = s.split("-");
-  for (const part of parts) {
+  let size: number | undefined;
+  const parsedClues: Array<{ side: Side; index: number; value: number }> = [];
+  const parsedGivens: Array<{ row: number; col: number; value: number }> = [];
+  let maxIndex = -1;
+
+  for (const part of s.split("-")) {
     if (!part) {
       continue;
     }
-    const value = part.slice(1);
-    switch (part[0].toLowerCase()) {
-      case "s":
-        size = Math.trunc(Number(value));
+    const letter = part[0].toLowerCase();
+    const rest = part.slice(1);
+    switch (letter) {
+      case "s": {
+        const parsed = Math.trunc(Number(rest));
+        if (Number.isFinite(parsed) && parsed > 0) {
+          size = parsed;
+        }
         break;
+      }
       case "t":
-        parseEdgeConstraints(constraints, "top", value);
-        break;
       case "b":
-        parseEdgeConstraints(constraints, "bottom", value);
-        break;
       case "l":
-        parseEdgeConstraints(constraints, "left", value);
+      case "r": {
+        const side = SIDE_BY_LETTER[letter];
+        for (const clue of parseEdgeClues(rest)) {
+          parsedClues.push({ side, index: clue.index, value: clue.value });
+          maxIndex = Math.max(maxIndex, clue.index);
+        }
         break;
-      case "r":
-        parseEdgeConstraints(constraints, "right", value);
+      }
+      case "c": {
+        const given = parseCellConstraint(rest);
+        if (given) {
+          parsedGivens.push(given);
+          maxIndex = Math.max(maxIndex, given.row, given.col);
+        }
         break;
-      case "c":
-        parseCellConstraint(constraints, value);
-        break;
+      }
       default:
         break;
     }
   }
-  if (size === 0) {
-    const maxIndex = constraints
-      .map((c) => (c.kind === "edge" ? c.index : Math.max(c.row, c.col)))
-      .reduce((a, b) => Math.max(a, b), Number.NEGATIVE_INFINITY);
-    if (maxIndex >= 0) {
-      size = maxIndex + 1;
+
+  const resolvedSize = size ?? maxIndex + 1;
+  const clues: Record<Side, Array<number | undefined>> = {
+    top: emptyCounts(resolvedSize),
+    bottom: emptyCounts(resolvedSize),
+    left: emptyCounts(resolvedSize),
+    right: emptyCounts(resolvedSize),
+  };
+  for (const { side, index, value } of parsedClues) {
+    if (index < resolvedSize && value >= 1 && value <= resolvedSize) {
+      clues[side][index] = value;
     }
   }
-  return { size, constraints };
+
+  const givens: Array<Array<number | undefined>> = Array.from({ length: resolvedSize }, () =>
+    emptyCounts(resolvedSize),
+  );
+  for (const { row, col, value } of parsedGivens) {
+    if (row < resolvedSize && col < resolvedSize && value >= 1 && value <= resolvedSize) {
+      givens[row][col] = value;
+    }
+  }
+
+  return { size: resolvedSize, clues, givens };
 }
 
-export function encodeConfig(c: Config): string {
-  const parts = [`s${c.size}`];
-  const zeroes: number[] = Array.from({ length: c.size });
-  zeroes.fill(0);
-  const edgeConstraints: Record<Side, number[]> = {
-    top: [...zeroes],
-    bottom: [...zeroes],
-    left: [...zeroes],
-    right: [...zeroes],
-  };
-  const cellConstraints = new Array<{
-    row: number;
-    col: number;
-    value: number;
-  }>();
-  for (const constraint of c.constraints) {
-    switch (constraint.kind) {
-      case "edge": {
-        const { side, index } = constraint;
-        edgeConstraints[side][index] = constraint.value;
-        break;
-      }
-      case "cell": {
-        const { row, col, value } = constraint;
-        cellConstraints.push({ row, col, value });
-        break;
+export function encodeConfig(config: Config): string {
+  const parts = [`s${config.size}`];
+  for (const side of SIDES) {
+    let lastClue = -1;
+    for (let i = 0; i < config.size; ++i) {
+      if (config.clues[side][i] !== undefined) {
+        lastClue = i;
       }
     }
-  }
-  for (const [side, values] of Object.entries(edgeConstraints)) {
-    let [s] = side;
-    for (const v of values) {
-      s += v === 0 ? "." : v;
+    if (lastClue === -1) {
+      continue;
     }
-    parts.push(s);
+    let encoded = SIDE_INITIAL[side];
+    for (let i = 0; i <= lastClue; ++i) {
+      const count = config.clues[side][i];
+      encoded += count === undefined ? "." : String(count);
+    }
+    parts.push(encoded);
   }
-  for (const { row, col, value } of cellConstraints) {
-    parts.push(`c${row}${col}${value}`);
+  for (let row = 0; row < config.size; ++row) {
+    for (let col = 0; col < config.size; ++col) {
+      const value = config.givens[row][col];
+      if (value !== undefined) {
+        parts.push(`c${row}${col}${value}`);
+      }
+    }
   }
   return parts.join("-");
 }
