@@ -16,6 +16,7 @@ import { makeSolver, solveIter, solverToCells } from "./solver.ts";
 import { validateAgainstSolution, cloneGrid, makeGrid, validateGrid, errorToKey } from "./grid.ts";
 import { randomPuzzle } from "./generator.ts";
 import { encodeConfig, parseConfig } from "./config.ts";
+import { loadGameState, saveGameState } from "./storage.ts";
 
 type onSetCellFunc = (r: number, c: number, values: number[]) => any;
 
@@ -133,11 +134,31 @@ function App(): ReactElement {
     params.set("config", encodeConfig(config.current));
     globalThis.history.replaceState(null, "", `?${params.toString()}`);
   }
-  const [grid, setGrid] = useState(makeGrid(config.current));
-  const [valid, setValid] = useState<ValidationResult | undefined>(undefined);
+  const [initial] = useState(() => {
+    const configValue = config.current!;
+    const key = encodeConfig(configValue);
+    const saved = loadGameState(key);
+    if (saved) {
+      return { key, ...saved };
+    }
+    const grid = makeGrid(configValue);
+    return {
+      key,
+      grid,
+      undoStack: [grid],
+      redoStack: [],
+      valid: undefined,
+    };
+  });
+  const [grid, setGrid] = useState(initial.grid);
+  const [valid, setValid] = useState<ValidationResult | undefined>(initial.valid);
   const [hint, setHint] = useState<Hint | undefined>(undefined);
-  const [undoStack, setUndoStack] = useState<Grid[]>([grid]);
-  const [redoStack, setRedoStack] = useState<Grid[]>([]);
+  const [undoStack, setUndoStack] = useState<Grid[]>(initial.undoStack);
+  const [redoStack, setRedoStack] = useState<Grid[]>(initial.redoStack);
+
+  React.useEffect(() => {
+    saveGameState(initial.key, { grid, undoStack, redoStack, valid });
+  }, [initial.key, grid, undoStack, redoStack, valid]);
 
   function setCell(r: number, c: number, value: number[]) {
     setGrid((prev) => {
