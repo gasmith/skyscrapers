@@ -59,7 +59,13 @@ function gameKeys(): string[] {
 
 function savePuzzle(config: string): void {
   const grid = makeGrid();
-  saveGameState(config, { grid, undoStack: [grid], redoStack: [] });
+  saveGameState(config, {
+    grid,
+    undoStack: [grid],
+    redoStack: [],
+    hintCount: 0,
+    cheated: false,
+  });
 }
 
 beforeEach(() => {
@@ -73,7 +79,7 @@ afterEach(() => {
 });
 
 describe("game storage", () => {
-  test("round-trips the grid, history, and validation", () => {
+  test("round-trips the grid, history, validation, hint count, and cheat status", () => {
     const grid = makeGrid();
     const undoStack = [makeGrid(), grid];
     const redoStack = [makeGrid()];
@@ -81,6 +87,8 @@ describe("game storage", () => {
       grid,
       undoStack,
       redoStack,
+      hintCount: 3,
+      cheated: true,
       valid: { solved: false, errorKeys: new Set(["cell-0-1"]) },
     });
 
@@ -89,8 +97,27 @@ describe("game storage", () => {
     expect(loaded!.grid).toStrictEqual(grid);
     expect(loaded!.undoStack).toStrictEqual(undoStack);
     expect(loaded!.redoStack).toStrictEqual(redoStack);
+    expect(loaded!.hintCount).toBe(3);
+    expect(loaded!.cheated).toBe(true);
     expect(loaded!.valid?.solved).toBe(false);
     expect(loaded!.valid?.errorKeys).toStrictEqual(new Set(["cell-0-1"]));
+  });
+
+  test("defaults optional tracking fields for older saved states", () => {
+    const grid = makeGrid();
+    storage.setItem(
+      "skyscrapers:game:s2",
+      JSON.stringify({
+        version: 1,
+        updatedAt: 1,
+        grid,
+        undoStack: [grid],
+        redoStack: [],
+      }),
+    );
+    const loaded = loadGameState("s2");
+    expect(loaded?.hintCount).toBe(0);
+    expect(loaded?.cheated).toBe(false);
   });
 
   test("keeps puzzles separate", () => {
@@ -171,12 +198,16 @@ describe("game storage", () => {
       grid,
       undoStack: [makeGrid(), grid],
       redoStack: [makeGrid()],
+      hintCount: 2,
+      cheated: true,
     });
 
     const loaded = loadGameState("s2");
     expect(loaded?.grid).toStrictEqual(grid);
     expect(loaded?.undoStack).toStrictEqual([grid]);
     expect(loaded?.redoStack).toStrictEqual([]);
+    expect(loaded?.hintCount).toBe(2);
+    expect(loaded?.cheated).toBe(true);
   });
 
   test("does not throw when storage is unavailable", () => {
@@ -196,7 +227,15 @@ describe("game storage", () => {
     });
 
     const grid = makeGrid();
-    expect(() => saveGameState("s2", { grid, undoStack: [grid], redoStack: [] })).not.toThrow();
+    expect(() =>
+      saveGameState("s2", {
+        grid,
+        undoStack: [grid],
+        redoStack: [],
+        hintCount: 0,
+        cheated: false,
+      }),
+    ).not.toThrow();
     expect(loadGameState("s2")).toBeUndefined();
   });
 });
