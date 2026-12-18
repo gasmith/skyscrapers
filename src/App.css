@@ -48,10 +48,12 @@
 }
 
 .cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: var(--cell-size);
   height: var(--cell-size);
-  margin: 0;
-  padding: 0;
   border: 2px solid var(--border);
   border-radius: 4px;
   background: transparent;
@@ -62,23 +64,51 @@
   text-align: center;
 }
 
-.cell:focus-visible {
+.cell__value {
+  pointer-events: none;
+  user-select: none;
+}
+
+/* iOS Safari zooms the page when a focused field has a font size below 16px.
+   Keep the real input at 16px and transparent, drawing the value above it. */
+.cell__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+  font: 16px/1 var(--mono);
+  text-align: center;
+}
+
+.cell__input:focus {
+  outline: none;
+}
+
+.cell:has(.cell__input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.cell:disabled {
+.cell--fixed {
+  background: var(--cell-fixed-bg);
+  cursor: default;
+}
+
+.cell__input:disabled {
   opacity: 1;
 }
 
 .cell--value {
   font-size: calc(var(--cell-size) * 0.42);
   font-weight: 700;
-}
-
-.cell--fixed {
-  background: var(--cell-fixed-bg);
-  cursor: default;
 }
 
 .cell--error {

@@ -61,32 +61,37 @@ function CellInput(params: CellInputParams) {
     classes.push("cell--hint");
   }
   return (
-    <input
-      className={classes.join(" ")}
-      key={`${row}-${col}`}
-      type="text"
-      inputMode="numeric"
-      autoComplete="off"
-      value={cell.value.join("")}
-      disabled={cell.fixed}
-      onChange={(e) => {
-        const rawValues = e.target.value
-          .split("")
-          .map(Number)
-          .filter((v) => !Number.isNaN(v) && v > 0 && v <= gridSize);
-        const unique = new Set<number>();
-        for (const v of rawValues) {
-          if (unique.has(v)) {
-            unique.delete(v);
-          } else {
-            unique.add(v);
+    <div className={classes.join(" ")}>
+      <span className="cell__value" aria-hidden="true">
+        {cell.value.join("")}
+      </span>
+      <input
+        className="cell__input"
+        key={`${row}-${col}`}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        value={cell.value.join("")}
+        disabled={cell.fixed}
+        onChange={(e) => {
+          const rawValues = e.target.value
+            .split("")
+            .map(Number)
+            .filter((v) => !Number.isNaN(v) && v > 0 && v <= gridSize);
+          const unique = new Set<number>();
+          for (const v of rawValues) {
+            if (unique.has(v)) {
+              unique.delete(v);
+            } else {
+              unique.add(v);
+            }
           }
-        }
-        const values = [...unique];
-        values.sort((a, b) => a - b);
-        onSetCell(row, col, values);
-      }}
-    />
+          const values = [...unique];
+          values.sort((a, b) => a - b);
+          onSetCell(row, col, values);
+        }}
+      />
+    </div>
   );
 }
 
