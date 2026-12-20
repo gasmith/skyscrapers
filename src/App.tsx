@@ -105,9 +105,8 @@ function CellInput(params: CellInputParams) {
         type="text"
         inputMode="numeric"
         autoComplete="off"
-        aria-label={`Row ${row + 1}, column ${col + 1}${
-          cell.value.length > 0 ? `: ${cell.value.join(" ")}` : ""
-        }`}
+        aria-label={`Row ${row + 1}, column ${col + 1}${cell.value.length > 0 ? `: ${cell.value.join(" ")}` : ""
+          }`}
         disabled={cell.fixed}
         onFocus={(e) => {
           e.currentTarget.value = "";
@@ -265,23 +264,32 @@ function App(): ReactElement {
     }
   }
 
-  function check() {
-    if (undoStack.length > 1) {
-      const [init] = undoStack;
-      const solver = makeSolver(init);
-      while (true) {
-        if (!solveIter(solver)) {
-          const solution = solverToCells(solver, init.cells);
-          setValid(validateAgainstSolution(grid, solution));
-          break;
-        }
-      }
+  function checkSolution(): boolean {
+    if (undoStack.length === 0) {
+      return false;
     }
+    const [init] = undoStack;
+    const solver = makeSolver(init);
+    let step = solveIter(solver);
+    while (step !== undefined) {
+      step = solveIter(solver);
+    }
+    const solution = solverToCells(solver, init.cells);
+    const result = validateAgainstSolution(grid, solution);
+    setValid(result);
+    return result.errorKeys.size === 0;
+  }
+
+  function check() {
+    checkSolution();
   }
 
   function toggleHint() {
     if (hint !== undefined) {
       setHint(undefined);
+      return;
+    }
+    if (!checkSolution()) {
       return;
     }
     const solver = makeSolver(grid);
@@ -293,6 +301,13 @@ function App(): ReactElement {
   }
 
   function stepSolver() {
+    if (cheatCount === 0 && !globalThis.confirm("Are you sure you want to cheat?")) {
+      return;
+    }
+    if (!checkSolution()) {
+      return;
+    }
+    setCheatCount((count) => count + 1);
     setGrid((prev) => {
       if (valid?.solved) {
         return prev;
@@ -309,14 +324,6 @@ function App(): ReactElement {
       setHint(undefined);
       return next;
     });
-  }
-
-  function requestSolverStep() {
-    if (cheatCount === 0 && !globalThis.confirm("Are you sure you want to cheat?")) {
-      return;
-    }
-    setCheatCount((count) => count + 1);
-    stepSolver();
   }
 
   return (
@@ -384,7 +391,7 @@ function App(): ReactElement {
           <button onClick={toggleHint} disabled={valid?.solved}>
             Hint ({hintCount})
           </button>
-          <button onClick={requestSolverStep} disabled={valid?.solved}>
+          <button onClick={stepSolver} disabled={valid?.solved}>
             Cheat
           </button>
         </div>
