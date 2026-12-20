@@ -16,7 +16,7 @@ import { makeSolver, solveIter, solverToCells } from "./solver.ts";
 import { validateAgainstSolution, cloneGrid, makeGrid, validateGrid, errorToKey } from "./grid.ts";
 import { randomPuzzle } from "./generator.ts";
 import { encodeConfig, parseConfig } from "./config.ts";
-import { loadGameState, saveGameState } from "./storage.ts";
+import { clearGameState, loadGameState, saveGameState } from "./storage.ts";
 
 type onSetCellFunc = (r: number, c: number, values: number[]) => any;
 
@@ -105,8 +105,6 @@ function CellInput(params: CellInputParams) {
         type="text"
         inputMode="numeric"
         autoComplete="off"
-        aria-label={`Row ${row + 1}, column ${col + 1}${cell.value.length > 0 ? `: ${cell.value.join(" ")}` : ""
-          }`}
         disabled={cell.fixed}
         onFocus={(e) => {
           e.currentTarget.value = "";
@@ -160,6 +158,13 @@ function parseSize(params: URLSearchParams): number {
   return Math.min(Math.max(raw, 3), 8);
 }
 
+const GAME_SIZES = [3, 4, 5, 6, 7, 8];
+const DIFFICULTIES: Array<{ value: Difficulty; label: string }> = [
+  { value: "easy", label: "Easy" },
+  { value: "hard", label: "Hard" },
+  { value: "extreme", label: "Extreme" },
+];
+
 function App(): ReactElement {
   const config: RefObject<Config | undefined> = React.useRef(undefined);
   if (!config.current) {
@@ -202,6 +207,14 @@ function App(): ReactElement {
   const [undoStack, setUndoStack] = useState<Grid[]>(initial.undoStack);
   const [redoStack, setRedoStack] = useState<Grid[]>(initial.redoStack);
   const [cheatCount, setCheatCount] = useState(initial.cheatCount);
+  const [currentDifficulty] = useState<Difficulty>(() =>
+    parseDifficulty(new URLSearchParams(globalThis.location.search)),
+  );
+  const [newGameSize, setNewGameSize] = useState(grid.size);
+  const [newGameDifficulty, setNewGameDifficulty] = useState<Difficulty>(currentDifficulty);
+  const [generating, setGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState<string | undefined>(undefined);
+  const newGameDialog = React.useRef<HTMLDialogElement>(null);
 
   React.useEffect(() => {
     saveGameState(initial.key, {
@@ -326,6 +339,39 @@ function App(): ReactElement {
     });
   }
 
+  function openNewGame() {
+    setNewGameSize(grid.size);
+    setNewGameDifficulty(currentDifficulty);
+    setGenerationError(undefined);
+    newGameDialog.current?.showModal();
+  }
+
+  function closeNewGame() {
+    newGameDialog.current?.close();
+  }
+
+  function startNewGame() {
+    setGenerating(true);
+    setGenerationError(undefined);
+    globalThis.setTimeout(() => {
+      try {
+        const config = randomPuzzle(newGameSize, newGameDifficulty);
+        const encoded = encodeConfig(config);
+        clearGameState(encoded);
+        const params = new URLSearchParams(globalThis.location.search);
+        params.set("size", config.size.toString());
+        params.set("difficulty", newGameDifficulty);
+        params.set("config", encoded);
+        const url = new URL(globalThis.location.href);
+        url.search = params.toString();
+        globalThis.location.assign(url.toString());
+      } catch {
+        setGenerating(false);
+        setGenerationError("Could not generate a puzzle. Try another option.");
+      }
+    });
+  }
+
   return (
     <div className="app">
       <h1>{valid?.solved ? "🎉 Skyscrapers 🎉" : "Skyscrapers"}</h1>
@@ -383,6 +429,7 @@ function App(): ReactElement {
           <button onClick={redo} disabled={redoStack.length === 0}>
             Redo
           </button>
+          <button onClick={openNewGame}>New</button>
         </div>
         <div className="controls__group controls__group--assist">
           <button onClick={check} disabled={undoStack.length === 0 || valid?.solved}>
@@ -396,6 +443,77 @@ function App(): ReactElement {
           </button>
         </div>
       </div>
+      <dialog
+        ref={newGameDialog}
+        className="modal"
+        onCancel={(event) => {
+          if (generating) {
+            event.preventDefault();
+          }
+        }}
+        onClose={() => {
+          setGenerating(false);
+          setGenerationError(undefined);
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget && !generating) {
+            event.currentTarget.close();
+          }
+        }}
+      >
+        <form
+          className="modal__panel"
+          onSubmit={(event) => {
+            event.preventDefault();
+            startNewGame();
+          }}
+        >
+          <h2 className="modal__title" id="new-game-title">
+            New Game
+          </h2>
+          <label className="modal__field">
+            <span>Size</span>
+            <select
+              value={newGameSize}
+              onChange={(event) => setNewGameSize(Number(event.target.value))}
+              disabled={generating}
+            >
+              {GAME_SIZES.map((size) => (
+                <option key={size} value={size}>
+                  {size} × {size}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="modal__field">
+            <span>Difficulty</span>
+            <select
+              value={newGameDifficulty}
+              onChange={(event) => setNewGameDifficulty(event.target.value as Difficulty)}
+              disabled={generating}
+            >
+              {DIFFICULTIES.map((difficulty) => (
+                <option key={difficulty.value} value={difficulty.value}>
+                  {difficulty.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {generationError !== undefined && (
+            <p className="modal__error" role="alert">
+              {generationError}
+            </p>
+          )}
+          <div className="modal__actions">
+            <button type="button" onClick={closeNewGame} disabled={generating}>
+              Cancel
+            </button>
+            <button type="submit" disabled={generating}>
+              {generating ? "Generating…" : "Start"}
+            </button>
+          </div>
+        </form>
+      </dialog>
     </div>
   );
 }

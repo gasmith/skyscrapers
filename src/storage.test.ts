@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { loadGameState, saveGameState } from "./storage";
+import { clearGameState, loadGameState, saveGameState } from "./storage";
 import type { Grid } from "./types";
 
 function makeGrid(): Grid {
@@ -123,6 +123,23 @@ describe("game storage", () => {
   test("keeps puzzles separate", () => {
     savePuzzle("s2");
     expect(loadGameState("s3")).toBeUndefined();
+  });
+
+  test("clears one saved puzzle without affecting others", () => {
+    savePuzzle("s2");
+    savePuzzle("s3");
+    clearGameState("s2");
+    expect(loadGameState("s2")).toBeUndefined();
+    expect(loadGameState("s3")).toBeDefined();
+  });
+
+  test("does not throw when clearing with unavailable storage", () => {
+    vi.stubGlobal("localStorage", {
+      removeItem: () => {
+        throw new Error("blocked");
+      },
+    });
+    expect(() => clearGameState("s2")).not.toThrow();
   });
 
   test("keeps at most 16 puzzles, dropping the oldest", () => {

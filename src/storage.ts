@@ -161,6 +161,15 @@ function evictOldestOther(currentKey: string): boolean {
   }
 }
 
+/** Removes any saved state for a puzzle. */
+export function clearGameState(config: string): void {
+  try {
+    globalThis.localStorage.removeItem(storageKey(config));
+  } catch {
+    // Persistence is best effort.
+  }
+}
+
 /** Loads saved game state for a puzzle, if it exists and is valid. */
 export function loadGameState(config: string): GameState | undefined {
   const raw = readStorage(storageKey(config));
