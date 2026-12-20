@@ -48,10 +48,11 @@ function CellInput(params: CellInputParams) {
   const hasError = valid?.errorKeys.has(errorKey) ?? false;
   const hasHint = hint ? hintAffectsCell(row, col, hint) : false;
   const classes = ["cell"];
+  const isValue = cell.value.length === 1;
   if (cell.fixed) {
     classes.push("cell--fixed");
   }
-  if (cell.value.length === 1) {
+  if (isValue) {
     classes.push("cell--value");
   }
   if (hasError) {
@@ -80,16 +81,24 @@ function CellInput(params: CellInputParams) {
       onSetCell(row, col, next);
     }
   }
-  const lines = cell.value.join("").match(/.{1,3}/g) ?? [];
   return (
     <div className={classes.join(" ")}>
-      <span className="cell__value" aria-hidden="true">
-        {lines.map((line, i) => (
-          <span className="cell__line" key={i}>
-            {line}
-          </span>
-        ))}
-      </span>
+      {isValue ? (
+        <span className="cell__value" aria-hidden="true">
+          {cell.value[0]}
+        </span>
+      ) : (
+        <span className="cell__marks" aria-hidden="true">
+          {Array.from({ length: 9 }, (_, index) => {
+            const mark = index + 1;
+            return (
+              <span className="cell__mark" key={mark}>
+                {cell.value.includes(mark) ? mark : null}
+              </span>
+            );
+          })}
+        </span>
+      )}
       <input
         className="cell__input"
         key={`${row}-${col}`}
