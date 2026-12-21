@@ -39,11 +39,14 @@ type CellInputParams = {
   cell: Cell;
   gridSize: number;
   onSetCell: onSetCellFunc;
+  onSelect: (row: number, col: number) => void;
+  mobile: boolean;
+  active: boolean;
   valid?: ValidationResult;
   hint?: Hint;
 };
 function CellInput(params: CellInputParams) {
-  const { row, col, cell, gridSize, onSetCell, valid, hint } = params;
+  const { row, col, cell, gridSize, onSetCell, onSelect, mobile, active, valid, hint } = params;
   const errorKey = errorToKey({ kind: "cell", row, col });
   const hasError = valid?.errorKeys.has(errorKey) ?? false;
   const hasHint = hint ? hintAffectsCell(row, col, hint) : false;
@@ -60,6 +63,9 @@ function CellInput(params: CellInputParams) {
   }
   if (hasHint) {
     classes.push("cell--hint");
+  }
+  if (active) {
+    classes.push("cell--active");
   }
   function applyDigits(raw: string) {
     let next = [...cell.value];
@@ -100,20 +106,25 @@ function CellInput(params: CellInputParams) {
         className="cell__input"
         key={`${row}-${col}`}
         type="text"
-        inputMode="numeric"
+        inputMode={mobile ? "none" : "numeric"}
         autoComplete="off"
+        readOnly={mobile}
         disabled={cell.fixed}
         onFocus={(e) => {
+          onSelect(row, col);
           e.currentTarget.value = "";
         }}
         onChange={(e) => {
+          if (mobile) {
+            return;
+          }
           const input = e.currentTarget;
           const raw = input.value;
           input.value = "";
           applyDigits(raw);
         }}
         onKeyDown={(e) => {
-          if (e.metaKey || e.ctrlKey || e.altKey) {
+          if (mobile || e.metaKey || e.ctrlKey || e.altKey) {
             return;
           }
           if (/^[0-9]$/.test(e.key)) {
@@ -161,6 +172,24 @@ const DIFFICULTIES: Array<{ value: Difficulty; label: string }> = [
   { value: "hard", label: "Hard" },
   { value: "extreme", label: "Extreme" },
 ];
+const MOBILE_QUERY = "(pointer: coarse)";
+
+function useIsMobile(): boolean {
+  const [isMobile, setIsMobile] = useState(
+    () => globalThis.matchMedia?.(MOBILE_QUERY).matches ?? false,
+  );
+  React.useEffect(() => {
+    const mediaQuery = globalThis.matchMedia?.(MOBILE_QUERY);
+    if (!mediaQuery) {
+      return;
+    }
+    const update = () => setIsMobile(mediaQuery.matches);
+    update();
+    mediaQuery.addEventListener("change", update);
+    return () => mediaQuery.removeEventListener("change", update);
+  }, []);
+  return isMobile;
+}
 
 function App(): ReactElement {
   const config: RefObject<Config | undefined> = React.useRef(undefined);
@@ -204,6 +233,8 @@ function App(): ReactElement {
   const [undoStack, setUndoStack] = useState<Grid[]>(initial.undoStack);
   const [redoStack, setRedoStack] = useState<Grid[]>(initial.redoStack);
   const [cheatCount, setCheatCount] = useState(initial.cheatCount);
+  const isMobile = useIsMobile();
+  const [activeCell, setActiveCell] = useState<{ row: number; col: number } | undefined>(undefined);
   const [currentDifficulty] = useState<Difficulty>(() =>
     parseDifficulty(new URLSearchParams(globalThis.location.search)),
   );
@@ -237,6 +268,36 @@ function App(): ReactElement {
       setHint(undefined);
       return next;
     });
+  }
+
+  function selectCell(row: number, col: number) {
+    setActiveCell({ row, col });
+  }
+
+  function enterMobileValue(value: number) {
+    if (!activeCell) {
+      return;
+    }
+    const { row, col } = activeCell;
+    const cell = grid.cells[row][col];
+    if (cell.fixed) {
+      return;
+    }
+    const next = cell.value.includes(value)
+      ? cell.value.filter((v) => v !== value)
+      : [...cell.value, value].toSorted((a, b) => a - b);
+    setCell(row, col, next);
+  }
+
+  function clearMobileCell() {
+    if (!activeCell) {
+      return;
+    }
+    const { row, col } = activeCell;
+    if (grid.cells[row][col].fixed) {
+      return;
+    }
+    setCell(row, col, []);
   }
 
   function reset() {
@@ -398,6 +459,9 @@ function App(): ReactElement {
                 cell={cell}
                 gridSize={grid.size}
                 onSetCell={setCell}
+                onSelect={selectCell}
+                mobile={isMobile}
+                active={isMobile && activeCell?.row === r && activeCell?.col === c}
                 valid={valid}
                 hint={hint}
               />
@@ -416,6 +480,31 @@ function App(): ReactElement {
         </div>
       </div>
       <div className="controls">
+        {isMobile && (
+          <div className="keypad" style={{ "--size": grid.size } as CSSProperties}>
+            <div className="keypad__numbers" role="group" aria-label="Number pad">
+              <button
+                type="button"
+                className="keypad__clear"
+                aria-label="Clear cell"
+                onClick={clearMobileCell}
+                disabled={activeCell === undefined}
+              >
+                ∅
+              </button>
+              {Array.from({ length: grid.size }, (_, index) => index + 1).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => enterMobileValue(value)}
+                  disabled={activeCell === undefined}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="controls__group">
           <button onClick={reset} disabled={undoStack.length < 2}>
             Reset

@@ -184,7 +184,8 @@
   outline: none;
 }
 
-.cell:has(.cell__input:focus) {
+.cell:has(.cell__input:focus),
+.cell--active {
   --cell-active: var(--accent-bg);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
@@ -217,6 +218,7 @@
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
+  width: 100%;
 }
 
 .controls__group {
@@ -231,13 +233,65 @@
   border-top: 1px solid var(--border);
 }
 
+.keypad + .controls__group {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.keypad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  width: min(100%, 22rem);
+}
+
+.keypad__numbers {
+  display: grid;
+  grid-template-columns: repeat(calc(var(--size) + 1), minmax(0, 2.25rem));
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+}
+
+.keypad__numbers button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.keypad__numbers button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.keypad__numbers button:hover:not(:disabled) {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
+.keypad__numbers button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .cheat-badge {
   margin: 0;
   color: var(--error);
   font-size: 0.9rem;
 }
 
-.controls button,
+.controls__group button,
 .modal__actions button {
   padding: 0.4em 0.9em;
   border: 1px solid var(--border);
@@ -248,13 +302,13 @@
   cursor: pointer;
 }
 
-.controls button:hover:not(:disabled),
+.controls__group button:hover:not(:disabled),
 .modal__actions button:hover:not(:disabled) {
   border-color: var(--accent-border);
   background: var(--accent-bg);
 }
 
-.controls button:disabled,
+.controls__group button:disabled,
 .modal__actions button:disabled {
   opacity: 0.45;
   cursor: default;
