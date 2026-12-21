@@ -89,14 +89,11 @@ function CellInput(params: CellInputParams) {
         </span>
       ) : (
         <span className="cell__marks" aria-hidden="true">
-          {Array.from({ length: 9 }, (_, index) => {
-            const mark = index + 1;
-            return (
-              <span className="cell__mark" key={mark}>
-                {cell.value.includes(mark) ? mark : null}
-              </span>
-            );
-          })}
+          {cell.value.map((mark) => (
+            <span className="cell__mark" key={mark}>
+              {mark}
+            </span>
+          ))}
         </span>
       )}
       <input
