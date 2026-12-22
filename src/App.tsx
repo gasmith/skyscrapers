@@ -102,42 +102,48 @@ function CellInput(params: CellInputParams) {
           ))}
         </span>
       )}
-      <input
-        className="cell__input"
-        key={`${row}-${col}`}
-        type="text"
-        inputMode={mobile ? "none" : "numeric"}
-        autoComplete="off"
-        readOnly={mobile}
-        disabled={cell.fixed}
-        onFocus={(e) => {
-          onSelect(row, col);
-          e.currentTarget.value = "";
-        }}
-        onChange={(e) => {
-          if (mobile) {
-            return;
-          }
-          const input = e.currentTarget;
-          const raw = input.value;
-          input.value = "";
-          applyDigits(raw);
-        }}
-        onKeyDown={(e) => {
-          if (mobile || e.metaKey || e.ctrlKey || e.altKey) {
-            return;
-          }
-          if (/^[0-9]$/.test(e.key)) {
-            e.preventDefault();
-            applyDigits(e.key);
-            return;
-          }
-          if (e.key === "Backspace" || e.key === "Delete") {
-            e.preventDefault();
-            onSetCell(row, col, []);
-          }
-        }}
-      />
+      {mobile ? (
+        <button
+          type="button"
+          className="cell__select"
+          aria-label={`Select row ${row + 1}, column ${col + 1}`}
+          disabled={cell.fixed}
+          onClick={() => onSelect(row, col)}
+        />
+      ) : (
+        <input
+          className="cell__input"
+          key={`${row}-${col}`}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          disabled={cell.fixed}
+          onFocus={(e) => {
+            onSelect(row, col);
+            e.currentTarget.value = "";
+          }}
+          onChange={(e) => {
+            const input = e.currentTarget;
+            const raw = input.value;
+            input.value = "";
+            applyDigits(raw);
+          }}
+          onKeyDown={(e) => {
+            if (e.metaKey || e.ctrlKey || e.altKey) {
+              return;
+            }
+            if (/^[0-9]$/.test(e.key)) {
+              e.preventDefault();
+              applyDigits(e.key);
+              return;
+            }
+            if (e.key === "Backspace" || e.key === "Delete") {
+              e.preventDefault();
+              onSetCell(row, col, []);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -175,6 +175,30 @@
   -webkit-touch-callout: none;
 }
 
+/* Mobile cells use a button so iOS does not attach text autofill UI. */
+.cell__select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  appearance: none;
+  cursor: default;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cell__select:focus {
+  outline: none;
+}
+
+.cell__select:disabled {
+  opacity: 1;
+}
+
 .cell__input::selection {
   background: transparent;
   color: transparent;
