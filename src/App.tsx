@@ -191,6 +191,11 @@ function useIsMobile(): boolean {
   return isMobile;
 }
 
+function keypadColumns(size: number): number {
+  const count = size + 1;
+  return count <= 7 ? count : Math.ceil(count / 2);
+}
+
 function App(): ReactElement {
   const config: RefObject<Config | undefined> = React.useRef(undefined);
   if (!config.current) {
@@ -481,7 +486,10 @@ function App(): ReactElement {
       </div>
       <div className="controls">
         {isMobile && (
-          <div className="keypad" style={{ "--size": grid.size } as CSSProperties}>
+          <div
+            className="keypad"
+            style={{ "--columns": keypadColumns(grid.size) } as CSSProperties}
+          >
             <div className="keypad__numbers" role="group" aria-label="Number pad">
               <button
                 type="button"

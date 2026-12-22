@@ -248,7 +248,7 @@
 
 .keypad__numbers {
   display: grid;
-  grid-template-columns: repeat(calc(var(--size) + 1), minmax(0, 2.25rem));
+  grid-template-columns: repeat(var(--columns), minmax(0, 3.5rem));
   justify-content: center;
   gap: 0.4rem;
   width: 100%;
@@ -259,7 +259,7 @@
   align-items: center;
   justify-content: center;
   min-width: 0;
-  height: 2.25rem;
+  height: 2.75rem;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -268,6 +268,7 @@
   font: inherit;
   line-height: 1;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .keypad__numbers button:focus-visible {
