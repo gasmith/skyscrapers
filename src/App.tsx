@@ -248,6 +248,13 @@ function App(): ReactElement {
   const [generating, setGenerating] = useState(false);
   const [generationError, setGenerationError] = useState<string | undefined>(undefined);
   const newGameDialog = React.useRef<HTMLDialogElement>(null);
+  const newGameTitle = React.useRef<HTMLHeadingElement>(null);
+
+  React.useEffect(() => {
+    // Native dialogs focus their first control (the Size select) on open,
+    // which opens the picker on iOS. Focus the heading instead.
+    newGameTitle.current?.setAttribute("autofocus", "");
+  }, []);
 
   React.useEffect(() => {
     saveGameState(initial.key, {
@@ -562,7 +569,7 @@ function App(): ReactElement {
             startNewGame();
           }}
         >
-          <h2 className="modal__title" id="new-game-title">
+          <h2 className="modal__title" id="new-game-title" ref={newGameTitle} tabIndex={-1}>
             New Game
           </h2>
           <label className="modal__field">

@@ -348,6 +348,10 @@
   color: var(--text-h);
 }
 
+.modal__title:focus {
+  outline: none;
+}
+
 .modal__field {
   display: flex;
   flex-direction: column;
