@@ -16,7 +16,14 @@ import { makeSolver, solveIter, solverToCells } from "./solver.ts";
 import { validateAgainstSolution, cloneGrid, makeGrid, validateGrid, errorToKey } from "./grid.ts";
 import { randomPuzzle } from "./generator.ts";
 import { encodeConfig, parseConfig } from "./config.ts";
-import { clearGameState, loadGameState, saveGameState } from "./storage.ts";
+import {
+  clearGameState,
+  loadGameState,
+  loadThemePreference,
+  saveGameState,
+  saveThemePreference,
+} from "./storage.ts";
+import type { ThemePreference } from "./storage.ts";
 
 type onSetCellFunc = (r: number, c: number, values: number[]) => any;
 
@@ -179,6 +186,7 @@ const DIFFICULTIES: Array<{ value: Difficulty; label: string }> = [
   { value: "extreme", label: "Extreme" },
 ];
 const MOBILE_QUERY = "(pointer: coarse)";
+const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 function useIsMobile(): boolean {
   const [isMobile, setIsMobile] = useState(
@@ -195,6 +203,23 @@ function useIsMobile(): boolean {
     return () => mediaQuery.removeEventListener("change", update);
   }, []);
   return isMobile;
+}
+
+function usePrefersDark(): boolean {
+  const [prefersDark, setPrefersDark] = useState(
+    () => globalThis.matchMedia?.(DARK_QUERY).matches ?? false,
+  );
+  React.useEffect(() => {
+    const mediaQuery = globalThis.matchMedia?.(DARK_QUERY);
+    if (!mediaQuery) {
+      return;
+    }
+    const update = () => setPrefersDark(mediaQuery.matches);
+    update();
+    mediaQuery.addEventListener("change", update);
+    return () => mediaQuery.removeEventListener("change", update);
+  }, []);
+  return prefersDark;
 }
 
 function keypadColumns(size: number): number {
@@ -245,6 +270,8 @@ function App(): ReactElement {
   const [redoStack, setRedoStack] = useState<Grid[]>(initial.redoStack);
   const [cheatCount, setCheatCount] = useState(initial.cheatCount);
   const isMobile = useIsMobile();
+  const prefersDark = usePrefersDark();
+  const [theme, setTheme] = useState<ThemePreference>(() => loadThemePreference());
   const [activeCell, setActiveCell] = useState<{ row: number; col: number } | undefined>(undefined);
   const [currentDifficulty] = useState<Difficulty>(() =>
     parseDifficulty(new URLSearchParams(globalThis.location.search)),
@@ -272,6 +299,15 @@ function App(): ReactElement {
       valid,
     });
   }, [initial.key, grid, undoStack, redoStack, hintCount, cheatCount, valid]);
+
+  React.useLayoutEffect(() => {
+    if (theme === "system") {
+      delete document.documentElement.dataset.theme;
+    } else {
+      document.documentElement.dataset.theme = theme;
+    }
+    saveThemePreference(theme);
+  }, [theme]);
 
   function setCell(r: number, c: number, value: number[]) {
     setGrid((prev) => {
@@ -448,9 +484,49 @@ function App(): ReactElement {
     });
   }
 
+  const effectiveTheme = theme === "system" ? (prefersDark ? "dark" : "light") : theme;
+  const nextTheme = effectiveTheme === "light" ? "dark" : "light";
+
   return (
     <div className="app">
       <h1>{valid?.solved ? "🎉 Skyscrapers 🎉" : "Skyscrapers"}</h1>
+      <button
+        type="button"
+        className="theme-toggle"
+        onClick={() => setTheme(nextTheme)}
+        aria-label={`Switch to ${nextTheme} mode`}
+        title={`Switch to ${nextTheme} mode`}
+      >
+        {effectiveTheme === "light" ? (
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+          </svg>
+        ) : (
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
+          </svg>
+        )}
+      </button>
       {cheatCount > 0 && (
         <p className="cheat-badge" role="status">
           you have cheated

@@ -4,6 +4,9 @@ import type { Grid, ValidationResult } from "./types";
 const VERSION = 1;
 const MAX_GAMES = 16;
 const KEY_PREFIX = "skyscrapers:game:";
+const THEME_KEY = "skyscrapers:theme";
+
+export type ThemePreference = "system" | "light" | "dark";
 
 type GameState = {
   grid: Grid;
@@ -91,6 +94,25 @@ function readStorage(key: string): string | undefined {
     return globalThis.localStorage.getItem(key) ?? undefined;
   } catch {
     return undefined;
+  }
+}
+
+/** Loads the saved theme override, defaulting to following the system theme. */
+export function loadThemePreference(): ThemePreference {
+  const raw = readStorage(THEME_KEY);
+  return raw === "light" || raw === "dark" ? raw : "system";
+}
+
+/** Saves the theme override; "system" removes the override. */
+export function saveThemePreference(preference: ThemePreference): void {
+  try {
+    if (preference === "system") {
+      globalThis.localStorage.removeItem(THEME_KEY);
+    } else {
+      globalThis.localStorage.setItem(THEME_KEY, preference);
+    }
+  } catch {
+    // Persistence is best effort.
   }
 }
 

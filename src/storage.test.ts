@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { clearGameState, loadGameState, saveGameState } from "./storage";
+import {
+  clearGameState,
+  loadGameState,
+  loadThemePreference,
+  saveGameState,
+  saveThemePreference,
+} from "./storage";
 import type { Grid } from "./types";
 
 function makeGrid(): Grid {
@@ -225,6 +231,43 @@ describe("game storage", () => {
     expect(loaded?.redoStack).toStrictEqual([]);
     expect(loaded?.hintCount).toBe(2);
     expect(loaded?.cheatCount).toBe(1);
+  });
+
+  test("stores and clears the theme override", () => {
+    expect(loadThemePreference()).toBe("system");
+
+    saveThemePreference("dark");
+    expect(loadThemePreference()).toBe("dark");
+    expect(storage.getItem("skyscrapers:theme")).toBe("dark");
+
+    saveThemePreference("light");
+    expect(loadThemePreference()).toBe("light");
+
+    saveThemePreference("system");
+    expect(loadThemePreference()).toBe("system");
+    expect(storage.getItem("skyscrapers:theme")).toBeNull();
+  });
+
+  test("ignores invalid or unavailable theme storage", () => {
+    storage.setItem("skyscrapers:theme", "sepia");
+    expect(loadThemePreference()).toBe("system");
+
+    vi.stubGlobal("localStorage", {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+      removeItem: () => {
+        throw new Error("blocked");
+      },
+      clear: () => undefined,
+      key: () => null,
+      length: 0,
+    });
+    expect(loadThemePreference()).toBe("system");
+    expect(() => saveThemePreference("light")).not.toThrow();
   });
 
   test("does not throw when storage is unavailable", () => {
