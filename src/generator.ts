@@ -165,7 +165,7 @@ function getHintKinds(difficulty: Difficulty): Set<HintKind> {
 
 export function randomPuzzle(size: number, difficulty: Difficulty): Config {
   const hintKinds = getHintKinds(difficulty);
-  for (let i = 0; i < 50; ++i) {
+  for (let i = 0; i < 100; ++i) {
     const rows = generateLatinSquare(size);
     const config = minimalizeConfig(rows, hintKinds);
     if (isDifficult(config, difficulty)) {
