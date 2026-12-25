@@ -180,11 +180,20 @@ function parseSize(params: URLSearchParams): number {
 }
 
 const GAME_SIZES = [3, 4, 5, 6, 7, 8];
+const MIN_HARD_SIZE = 5;
 const DIFFICULTIES: Array<{ value: Difficulty; label: string }> = [
   { value: "easy", label: "Easy" },
   { value: "hard", label: "Hard" },
   { value: "extreme", label: "Extreme" },
 ];
+
+function isDifficultyAvailable(size: number, difficulty: Difficulty): boolean {
+  return difficulty === "easy" || size >= MIN_HARD_SIZE;
+}
+
+function clampDifficulty(size: number, difficulty: Difficulty): Difficulty {
+  return isDifficultyAvailable(size, difficulty) ? difficulty : "easy";
+}
 const MOBILE_QUERY = "(pointer: coarse)";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
@@ -236,7 +245,7 @@ function App(): ReactElement {
       config.current = parseConfig(configParam);
     } else {
       const size = parseSize(params);
-      const difficulty = parseDifficulty(params);
+      const difficulty = clampDifficulty(size, parseDifficulty(params));
       config.current = randomPuzzle(size, difficulty);
       params.set("difficulty", difficulty);
     }
@@ -274,7 +283,7 @@ function App(): ReactElement {
   const [theme, setTheme] = useState<ThemePreference>(() => loadThemePreference());
   const [activeCell, setActiveCell] = useState<{ row: number; col: number } | undefined>(undefined);
   const [currentDifficulty] = useState<Difficulty>(() =>
-    parseDifficulty(new URLSearchParams(globalThis.location.search)),
+    clampDifficulty(grid.size, parseDifficulty(new URLSearchParams(globalThis.location.search))),
   );
   const [newGameSize, setNewGameSize] = useState(grid.size);
   const [newGameDifficulty, setNewGameDifficulty] = useState<Difficulty>(currentDifficulty);
@@ -453,7 +462,7 @@ function App(): ReactElement {
 
   function openNewGame() {
     setNewGameSize(grid.size);
-    setNewGameDifficulty(currentDifficulty);
+    setNewGameDifficulty(clampDifficulty(grid.size, currentDifficulty));
     setGenerationError(undefined);
     newGameDialog.current?.showModal();
   }
@@ -465,14 +474,15 @@ function App(): ReactElement {
   function startNewGame() {
     setGenerating(true);
     setGenerationError(undefined);
+    const difficulty = clampDifficulty(newGameSize, newGameDifficulty);
     globalThis.setTimeout(() => {
       try {
-        const config = randomPuzzle(newGameSize, newGameDifficulty);
+        const config = randomPuzzle(newGameSize, difficulty);
         const encoded = encodeConfig(config);
         clearGameState(encoded);
         const params = new URLSearchParams(globalThis.location.search);
         params.set("size", config.size.toString());
-        params.set("difficulty", newGameDifficulty);
+        params.set("difficulty", difficulty);
         params.set("config", encoded);
         const url = new URL(globalThis.location.href);
         url.search = params.toString();
@@ -658,7 +668,11 @@ function App(): ReactElement {
             <span>Size</span>
             <select
               value={newGameSize}
-              onChange={(event) => setNewGameSize(Number(event.target.value))}
+              onChange={(event) => {
+                const size = Number(event.target.value);
+                setNewGameSize(size);
+                setNewGameDifficulty((difficulty) => clampDifficulty(size, difficulty));
+              }}
               disabled={generating}
             >
               {GAME_SIZES.map((size) => (
@@ -676,7 +690,11 @@ function App(): ReactElement {
               disabled={generating}
             >
               {DIFFICULTIES.map((difficulty) => (
-                <option key={difficulty.value} value={difficulty.value}>
+                <option
+                  key={difficulty.value}
+                  value={difficulty.value}
+                  disabled={!isDifficultyAvailable(newGameSize, difficulty.value)}
+                >
                   {difficulty.label}
                 </option>
               ))}
