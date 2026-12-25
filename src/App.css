@@ -143,9 +143,9 @@
     linear-gradient(var(--cell-active, transparent), var(--cell-active, transparent)),
     linear-gradient(var(--cell-hint, transparent), var(--cell-hint, transparent)),
     linear-gradient(var(--cell-fixed, transparent), var(--cell-fixed, transparent));
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: calc(var(--cell-size) * 0.22);
+  color: var(--pencil);
+  font-family: var(--sans);
+  font-size: calc(var(--cell-size) * 0.26);
   line-height: 1;
   text-align: center;
   cursor: default;
@@ -174,6 +174,8 @@
   height: 100%;
   padding: 2px;
   gap: 1px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -197,7 +199,7 @@
   color: transparent;
   -webkit-text-fill-color: transparent;
   caret-color: transparent;
-  font: 16px/1 var(--mono);
+  font: 16px/1 var(--sans);
   text-align: center;
   cursor: default;
   user-select: none;
